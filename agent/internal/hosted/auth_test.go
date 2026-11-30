@@ -3,6 +3,7 @@ package hosted
 import (
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -316,5 +317,62 @@ func TestPublicClientSameApp(t *testing.T) {
 	second, _, err := b.session().ClusterToken(e.clock.Now())
 	if e.idp.RefreshCalls() != 1 || err != nil || second == first {
 		t.Fatalf("refresh: calls=%d err=%v changed=%v", e.idp.RefreshCalls(), err, second != first)
+	}
+}
+
+// A sign-in left open past flowTTL (or replayed) ends on a page with a button back to /auth/login, not plain text.
+func TestFailedSignInOffersSignInAgain(t *testing.T) {
+	e := newEnv(t, nil)
+	e.idp.DefaultUser = "alice-sub"
+	b := e.browser()
+	start := func() (state, code string) {
+		resp, err := b.Get(e.ts.URL + "/auth/login?return=" + url.QueryEscape("/pods?ns=a&b"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		az, err := b.Get(resp.Header.Get("Location"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		az.Body.Close()
+		loc, _ := url.Parse(az.Header.Get("Location"))
+		return loc.Query().Get("state"), loc.Query().Get("code")
+	}
+	page := func(q string, wantCode int) string {
+		t.Helper()
+		resp, err := b.Get(e.ts.URL + "/auth/callback?" + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != wantCode || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
+			t.Fatalf("got %d %q, want %d html", resp.StatusCode, resp.Header.Get("Content-Type"), wantCode)
+		}
+		if csp := resp.Header.Get("Content-Security-Policy"); !strings.HasPrefix(csp, "default-src 'none'; style-src 'sha256-") {
+			t.Fatalf("CSP %q", csp)
+		}
+		if b.cookie(flowCookie) != nil {
+			t.Fatal("flow cookie left behind")
+		}
+		return string(body)
+	}
+
+	state, code := start()
+	e.clock.Advance(flowTTL + time.Second)
+	body := page("code="+code+"&state="+state, http.StatusBadRequest)
+	if !strings.Contains(body, "Sign-in expired") || !strings.Contains(body, `href="/auth/login"`) {
+		t.Fatalf("expired page: %s", body)
+	}
+
+	// When the flow is known, the button keeps the page the user was going to.
+	state, _ = start()
+	body = page("error=access_denied&state="+state, http.StatusUnauthorized)
+	if !strings.Contains(body, `href="/auth/login?return=%2Fpods%3Fns%3Da%26b"`) {
+		t.Fatalf("not-completed page: %s", body)
+	}
+	if e.srv.store.Len() != 0 {
+		t.Fatal("a failed sign-in created a session")
 	}
 }
