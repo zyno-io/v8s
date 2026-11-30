@@ -2,7 +2,9 @@ package hosted
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"html"
 	"net/http"
 	"net/url"
@@ -90,10 +92,40 @@ func bindOK(r *http.Request, f *flow) bool {
 	return err == nil && c.Value != "" && subtle.ConstantTimeCompare([]byte(c.Value), []byte(f.bind)) == 1
 }
 
-func (s *Server) fail(w http.ResponseWriter, code int, msg string) {
+// fail ends a flow with a short HTML page that explains what went wrong and offers a button to sign in again
+// (to ret, when the flow got far enough to know it). It does not redirect on its own: the IdP's single sign-on
+// session would bounce the browser straight back, and a cause that repeats (blocked cookies) would loop.
+func (s *Server) fail(w http.ResponseWriter, code int, title, msg, ret string) {
 	s.clearFlowCookie(w)
-	text(w, code, msg)
+	login := "/auth/login"
+	if r := safeReturn(ret); r != "/" {
+		login += "?return=" + url.QueryEscape(r)
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src "+failStyleHash)
+	w.WriteHeader(code)
+	_, _ = w.Write([]byte(`<!doctype html><html lang="en"><meta charset="utf-8">` +
+		`<meta name="viewport" content="width=device-width,initial-scale=1"><title>` + html.EscapeString(title) +
+		` · v8s</title><style>` + failStyle + `</style><main><h1>` + html.EscapeString(title) + `</h1><p>` +
+		html.EscapeString(msg) + `</p><a href="` + html.EscapeString(login) + `">Sign in again</a></main></html>`))
 }
+
+// failStyle uses the UI's tokens (packages/ui/src/styles/tokens.scss); the page cannot load the UI's stylesheet.
+const failStyle = `:root{color-scheme:light dark;--bg:#f6f7f9;--surface:#fff;--border:#e3e5ea;--text:#15171c;` +
+	`--text2:#4f5562;--accent:#4f46e5}@media (prefers-color-scheme:dark){:root{--bg:#0c0d10;--surface:#131418;` +
+	`--border:#24272e;--text:#ececf0;--text2:#aeb2bd;--accent:#5b52f0}}body{margin:0;min-height:100vh;display:grid;` +
+	`place-items:center;font:14px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text)}` +
+	`main{box-sizing:border-box;max-width:min(26rem,100vw - 32px);margin:16px;padding:24px;border:1px solid var(--border);` +
+	`border-radius:12px;background:var(--surface)}h1{margin:0 0 6px;font-size:18px;font-weight:600}` +
+	`p{margin:0 0 20px;color:var(--text2)}a{display:inline-flex;align-items:center;height:32px;padding:0 14px;` +
+	`border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}` +
+	`a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}`
+
+var failStyleHash = func() string {
+	sum := sha256.Sum256([]byte(failStyle))
+	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+}()
 
 // startFlow redirects the browser to the provider for the login or cluster app.
 func (s *Server) startFlow(w http.ResponseWriter, r *http.Request, p *oidc.Provider, f *flow, prompt string) {
@@ -104,7 +136,7 @@ func (s *Server) startFlow(w http.ResponseWriter, r *http.Request, p *oidc.Provi
 	u, err := p.AuthURL(r.Context(), oidc.AuthParams{State: state, Nonce: f.nonce, Challenge: challenge, Prompt: prompt})
 	if err != nil {
 		s.log.Error("identity provider unavailable", "err", err)
-		s.fail(w, http.StatusBadGateway, "identity provider unavailable\n")
+		s.fail(w, http.StatusBadGateway, "Sign-in unavailable", "The identity provider could not be reached. Try again in a moment.", f.ret)
 		return
 	}
 	http.Redirect(w, r, u, http.StatusFound)
@@ -121,16 +153,20 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	s.startFlow(w, r, s.login, &flow{kind: flowLogin, bind: bind, ret: safeReturn(r.URL.Query().Get("return"))}, "")
 }
 
+// expiredMsg covers every flow that cannot be matched: it timed out (flowTTL), was already used (back button,
+// a reload), was replaced by a newer sign-in in the same browser, or its cookie did not come back.
+const expiredMsg = "This sign-in took too long or was already used. Start a new one to continue."
+
 // handleCallback: GET /auth/callback finishes the login, creates the session, then starts the cluster flow.
 func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := s.takeFlow(q.Get("state"))
 	if f == nil || f.kind != flowLogin || !bindOK(r, f) {
-		s.fail(w, http.StatusBadRequest, "invalid or expired sign-in; start again at /auth/login\n")
+		s.fail(w, http.StatusBadRequest, "Sign-in expired", expiredMsg, "")
 		return
 	}
 	if e := q.Get("error"); e != "" || q.Get("code") == "" {
-		s.fail(w, http.StatusUnauthorized, "sign-in was not completed\n")
+		s.fail(w, http.StatusUnauthorized, "Sign-in not completed", "The identity provider did not complete the sign-in.", f.ret)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
@@ -138,7 +174,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	tok, err := s.login.Exchange(ctx, q.Get("code"), f.verifier, f.nonce)
 	if err != nil {
 		s.log.Warn("login rejected", "reason", err.Error())
-		s.fail(w, http.StatusUnauthorized, "sign-in failed\n")
+		s.fail(w, http.StatusUnauthorized, "Sign-in failed", "The identity provider's response could not be verified.", f.ret)
 		return
 	}
 	c := tok.Claims
@@ -179,12 +215,12 @@ func (s *Server) handleClusterCallback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := s.takeFlow(q.Get("state"))
 	if f == nil || f.kind != flowCluster || !bindOK(r, f) {
-		s.fail(w, http.StatusBadRequest, "invalid or expired sign-in; start again at /auth/login\n")
+		s.fail(w, http.StatusBadRequest, "Sign-in expired", expiredMsg, "")
 		return
 	}
 	sess, ok := s.store.Lookup(f.session)
 	if !ok {
-		s.fail(w, http.StatusUnauthorized, "session ended; sign in again\n")
+		s.fail(w, http.StatusUnauthorized, "Session ended", "Your v8s session ended while you were signing in.", f.ret)
 		return
 	}
 	if e := q.Get("error"); e != "" {
@@ -201,7 +237,7 @@ func (s *Server) handleClusterCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if q.Get("code") == "" {
-		s.fail(w, http.StatusBadRequest, "invalid sign-in response\n")
+		s.fail(w, http.StatusBadRequest, "Sign-in failed", "The identity provider sent an incomplete response.", f.ret)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)

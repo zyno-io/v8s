@@ -5,6 +5,14 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.13.1 — 2026-11-30
+
+### Fixed
+
+- Hosted mode: a sign-in left open too long showed the plain text "invalid or expired sign-in; start again at
+  /auth/login". It now shows a page that says the sign-in expired, with a **Sign in again** button. Other sign-in failures
+  use the same page.
+
 ## 0.13.0 — 2026-11-28
 
 ### Added

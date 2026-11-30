@@ -323,6 +323,8 @@ Kiosk clusters are tagged **shared identity** in the UI. They are read-only what
 
 Opening the URL without a session redirects to `/auth/login`. After login, v8s returns to the page you asked for.
 
+**Expired sign-in.** A sign-in must finish within 10 minutes of starting. If it takes longer, is used twice (the back button, a reload), or fails at the identity provider, v8s shows a short page saying what happened with a **Sign in again** button, which returns to the page you asked for when v8s still knows it. It does not redirect on its own, for the same single sign-on reason as sign-out below.
+
 **Cluster sign-in banner.** Cluster tokens can lapse independently of your v8s session, for example when the IdP refuses a refresh or the silent cluster flow needs you. Then a banner reads "Sign in to the clusters to continue" with a **Sign in to clusters** button, and the account menu says "Cluster sign-in required". The button runs `/auth/cluster-login`. Your open views stay, and clusters in the `auth-required` state recover afterwards.
 
 **Sign-out.** Choosing **Log out** in the account menu posts to `/auth/logout`, deletes the session and its tokens on the server, and lands on `/?signedout=1`. That page waits for you to press **Sign in** instead of redirecting at once, because your IdP's own single sign-on session would otherwise sign you straight back in. If a session ends some other way (expiry, being evicted by `maxPerUser`, or logging out in another tab), the page sends you to sign in again.
