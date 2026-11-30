@@ -5,6 +5,8 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.13.1 — 2026-11-30
+
 ### Fixed
 
 - Hosted mode: a sign-in left open too long showed the plain text "invalid or expired sign-in; start again at
