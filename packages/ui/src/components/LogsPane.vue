@@ -232,17 +232,9 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
             <span v-else-if="!isPod" class="muted all">All pods and containers, merged</span>
 
             <div class="group" role="group" aria-label="Display options">
-                <button type="button" class="btn sm tog" :aria-pressed="follow" data-testid="logs-follow" @click="follow = !follow">
-                    Follow
-                </button>
+                <button type="button" class="btn sm tog" :aria-pressed="follow" data-testid="logs-follow" @click="follow = !follow">Follow</button>
                 <button type="button" class="btn sm tog" :aria-pressed="timestamps" @click="timestamps = !timestamps">Timestamps</button>
-                <button
-                    type="button"
-                    class="btn sm tog"
-                    :aria-pressed="wrap"
-                    title="Wrap shows at most two lines per entry"
-                    @click="wrap = !wrap"
-                >
+                <button type="button" class="btn sm tog" :aria-pressed="wrap" title="Wrap shows at most two lines per entry" @click="wrap = !wrap">
                     Wrap
                 </button>
                 <button
@@ -278,9 +270,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
                 <button type="button" class="btn sm" aria-label="Previous match" :disabled="!query" data-testid="logs-prev" @click="step(-1)">
                     Prev
                 </button>
-                <button type="button" class="btn sm" aria-label="Next match" :disabled="!query" data-testid="logs-next" @click="step(1)">
-                    Next
-                </button>
+                <button type="button" class="btn sm" aria-label="Next match" :disabled="!query" data-testid="logs-next" @click="step(1)">Next</button>
                 <button
                     type="button"
                     class="btn sm tog"
@@ -336,19 +326,15 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     height: calc(100dvh - 230px);
     min-height: 320px;
 }
-.bar {
+/* Groups don't wrap internally, so the toolbar wraps whole groups and never strands one button. */
+.bar,
+.group {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
 }
-/* Keep related controls together when the toolbar wraps; avoid orphans like Follow under Download. */
-.group {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
+.bar {
+    flex-wrap: wrap;
 }
 .find-group {
     flex: 1 1 220px;

@@ -5,6 +5,11 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Fixed
+
+- Pod **Logs**: on a medium-width drawer the toolbar wrapped one button at a time, leaving **Follow** or the search buttons
+  alone under **Download**. Related controls now wrap together.
+
 ## 0.13.1 — 2026-11-30
 
 ### Fixed
