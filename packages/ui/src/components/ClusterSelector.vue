@@ -97,6 +97,16 @@ async function guard(fn: () => Promise<unknown>) {
         gerr.value = errorText(e);
     }
 }
+// Focuses a field as soon as it appears (`autofocus` only works on page load).
+const vFocus = { mounted: (el: HTMLElement) => el.focus() };
+function cancelCreate() {
+    creating.value = false;
+    newName.value = '';
+}
+// Focus leaving the form (a click elsewhere, Tab past it) cancels, like Esc. Switching windows doesn't.
+function onCreateFocusOut(e: FocusEvent) {
+    if (document.hasFocus() && !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) cancelCreate();
+}
 function createGroup() {
     const name = newName.value.trim();
     if (!name || !clusters.checked.size) {
@@ -105,8 +115,7 @@ function createGroup() {
     }
     void guard(async () => {
         await settings.patch(groupPatch(name, [...clusters.checked]));
-        creating.value = false;
-        newName.value = '';
+        cancelCreate();
     });
 }
 function startRename(g: string) {
@@ -177,11 +186,12 @@ const suggestions = computed(() =>
                         {{ g }} <span class="muted">{{ ids.length }}</span>
                     </button>
                     <button v-if="!creating" class="btn ghost sm" type="button" @click="creating = true">+ New group</button>
-                    <form v-else class="newg" @submit.prevent="createGroup" @keydown.esc.stop="creating = false">
+                    <form v-else class="newg" @submit.prevent="createGroup" @keydown.esc.stop="cancelCreate" @focusout="onCreateFocusOut">
                         <label class="field sm"
-                            ><input v-model="newName" type="text" placeholder="Group name" aria-label="New group name" autofocus
+                            ><input v-model="newName" v-focus type="text" placeholder="Group name" aria-label="New group name"
                         /></label>
-                        <button class="btn sm primary" type="submit">Create from {{ clusters.checked.size }} checked</button>
+                        <!-- mousedown.prevent keeps focus in the field, so clicking Create doesn't cancel first (Safari never focuses buttons). -->
+                        <button class="btn sm primary" type="submit" @mousedown.prevent>Create from {{ clusters.checked.size }} checked</button>
                     </form>
                 </div>
                 <ul v-if="managing" class="manage">
