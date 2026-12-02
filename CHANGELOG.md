@@ -5,6 +5,10 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Changed
+
+- Cluster selector: **+ New group** puts the cursor in the name field, and clicking elsewhere cancels it, like Esc.
+
 ### Fixed
 
 - Pod **Logs**: on a medium-width drawer the toolbar wrapped one button at a time, leaving **Follow** or the search buttons

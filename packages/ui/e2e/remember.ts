@@ -67,8 +67,18 @@ async function main() {
                 await dialogOf(page).getByText('remembered from last time').waitFor();
             });
 
-            await step('an exact group match is stored as the group name', async () => {
+            await step('+ New group focuses the name field; a click elsewhere cancels it', async () => {
                 await dialogOf(page).getByRole('button', { name: '+ New group' }).click();
+                const field = dialogOf(page).getByLabel('New group name');
+                assert.ok(await field.evaluate(el => el === document.activeElement), 'name field is focused');
+                await field.fill('discard me');
+                await dialogOf(page).getByRole('searchbox').click();
+                await field.waitFor({ state: 'detached' });
+                await dialogOf(page).getByRole('button', { name: '+ New group' }).click();
+                assert.equal(await field.inputValue(), '');
+            });
+
+            await step('an exact group match is stored as the group name', async () => {
                 await dialogOf(page).getByLabel('New group name').fill('duo');
                 await dialogOf(page)
                     .getByRole('button', { name: /Create from 2 checked/ })
