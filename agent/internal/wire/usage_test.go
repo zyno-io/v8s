@@ -163,3 +163,41 @@ func TestUsageFlagOnAKindWithoutUsageHoldsNoDemand(t *testing.T) {
 		t.Fatalf("a deployments view opened %d usage demands", n)
 	}
 }
+
+func TestNodesCountsFlagOpensAndReleasesDemand(t *testing.T) {
+	e := startEnv(t, fake.Config{Clusters: 1, Pods: 100}, nil)
+	c, _, err := e.dial(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.next(2 * time.Second)
+	var st protocol.ClusterStates
+	decodeResult(t, c.call("clusters.select", protocol.ClustersSelectParams{IDs: []string{"prod-us"}}, nil), &st)
+	c.waitReady(1)
+	var sub protocol.ViewSubscribeResult
+	// neither flag: no demand (the Overview card and the node filter menu)
+	decodeResult(t, c.call("view.subscribe", protocol.ViewSubscribeParams{QID: 1, Gen: 1,
+		Query: protocol.ViewQuery{GVR: "v1/nodes"}, Window: protocol.Window{Limit: 10}}, nil), &sub)
+	time.Sleep(100 * time.Millisecond)
+	if n := demands(e); n != 0 {
+		t.Fatalf("a nodes view with neither flag holds %d demands", n)
+	}
+	// counts without usage: one demand
+	decodeResult(t, c.call("view.subscribe", protocol.ViewSubscribeParams{QID: 2, Gen: 1,
+		Query: protocol.ViewQuery{GVR: "v1/nodes"}, Window: protocol.Window{Limit: 10}, Counts: true}, nil), &sub)
+	waitDemands(t, e, 1)
+	// toggling counts on the first opens a demand, and off on both closes them
+	on, off := true, false
+	if r := c.call("view.update", protocol.ViewUpdateParams{QID: 1, Gen: 1, Counts: &on}, nil); r.Error != nil {
+		t.Fatal(r.Error)
+	}
+	waitDemands(t, e, 2)
+	if r := c.call("view.update", protocol.ViewUpdateParams{QID: 1, Gen: 1, Counts: &off}, nil); r.Error != nil {
+		t.Fatal(r.Error)
+	}
+	waitDemands(t, e, 1)
+	if r := c.call("view.update", protocol.ViewUpdateParams{QID: 2, Gen: 1, Counts: &off}, nil); r.Error != nil {
+		t.Fatal(r.Error)
+	}
+	waitDemands(t, e, 0)
+}

@@ -147,14 +147,14 @@ func TestNoDemandNoCalls(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{})
 	steady(t, "call count", 400*time.Millisecond, func() bool { return mt.count() == 0 })
 	// A demand without the usage flag polls nothing either.
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, false)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, false, false)
 	defer d.Close()
 	steady(t, "call count", 300*time.Millisecond, func() bool { return mt.count() == 0 })
 }
 
 func TestDemandPollsImmediatelyThenEveryIntervalAndCloseStops(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{})
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	waitFor(t, "the immediate first poll", func() bool { return mt.count() >= 1 })
 	if mt.namespaces()[0] != "" {
 		t.Fatalf("all namespaces is one cluster-wide list, got %v", mt.namespaces())
@@ -175,21 +175,21 @@ func TestDemandPollsImmediatelyThenEveryIntervalAndCloseStops(t *testing.T) {
 
 func TestReopenWhileFreshDoesNotPollStaleDoes(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{}, func(m *Manager) { m.UsageInterval = 500 * time.Millisecond })
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	waitFor(t, "first poll", func() bool { return mt.count() == 1 })
 	d.Close()
-	d = m.OpenUsage(ingest.PodsGVR, nil, nil, true) // the snapshot is younger than the interval
+	d = m.OpenUsage(ingest.PodsGVR, nil, nil, true, false) // the snapshot is younger than the interval
 	steady(t, "call count on a fresh reopen", 250*time.Millisecond, func() bool { return mt.count() == 1 })
 	d.Close()
 	time.Sleep(600 * time.Millisecond) // older than the interval (and still kept: UsageKeep is 600 ms)
-	d = m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d = m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "an immediate poll when stale", func() bool { return mt.count() >= 2 })
 }
 
 func TestScopeIsPerNamespaceUpToFiveThenClusterWide(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{})
-	d := m.OpenUsage(ingest.PodsGVR, nil, []string{"team-1", "team-2"}, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, []string{"team-1", "team-2"}, true, false)
 	waitFor(t, "two namespace lists", func() bool { return mt.count() >= 2 })
 	if got := mt.namespaces()[:2]; !slices.Equal(got, []string{"team-1", "team-2"}) {
 		t.Fatalf("per-namespace lists = %v", got)
@@ -199,7 +199,7 @@ func TestScopeIsPerNamespaceUpToFiveThenClusterWide(t *testing.T) {
 		return sn != nil && slices.Equal(sn.Scope, []string{"team-1", "team-2"})
 	})
 	// Another view widens the union: the new demand opens before the old closes, and the snapshot is rebuilt for the union.
-	d2 := m.OpenUsage(ingest.PodsGVR, nil, []string{"team-3"}, true)
+	d2 := m.OpenUsage(ingest.PodsGVR, nil, []string{"team-3"}, true, false)
 	d.Close()
 	waitFor(t, "a snapshot covering team-3", func() bool {
 		sn := m.podsSnap("prod-us")
@@ -214,7 +214,7 @@ func TestScopeIsPerNamespaceUpToFiveThenClusterWide(t *testing.T) {
 	m.umu.Unlock()
 	var ds []*UsageDemand
 	for _, ns := range [][]string{{"a", "b", "c"}, {"d", "e", "f"}} {
-		ds = append(ds, m.OpenUsage(ingest.PodsGVR, nil, ns, true))
+		ds = append(ds, m.OpenUsage(ingest.PodsGVR, nil, ns, true, false))
 	}
 	if w = m.wantFor("prod-us"); !w.pods || w.podScope != nil {
 		t.Fatalf("six namespaces must be cluster-wide: %+v", w)
@@ -222,7 +222,7 @@ func TestScopeIsPerNamespaceUpToFiveThenClusterWide(t *testing.T) {
 	for _, d := range ds {
 		d.Close()
 	}
-	ds = []*UsageDemand{m.OpenUsage(ingest.PodsGVR, nil, []string{"a"}, true), m.OpenUsage(ingest.PodsGVR, nil, nil, true)}
+	ds = []*UsageDemand{m.OpenUsage(ingest.PodsGVR, nil, []string{"a"}, true, false), m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)}
 	if w = m.wantFor("prod-us"); !w.pods || w.podScope != nil {
 		t.Fatalf("an all-namespaces demand must win: %+v", w)
 	}
@@ -230,7 +230,7 @@ func TestScopeIsPerNamespaceUpToFiveThenClusterWide(t *testing.T) {
 		d.Close()
 	}
 	// A demand for another cluster does not concern this one.
-	d3 := m.OpenUsage(ingest.PodsGVR, []string{"elsewhere"}, nil, true)
+	d3 := m.OpenUsage(ingest.PodsGVR, []string{"elsewhere"}, nil, true, false)
 	defer d3.Close()
 	if w = m.wantFor("prod-us"); w.pods {
 		t.Fatalf("a demand for another cluster leaked: %+v", w)
@@ -239,8 +239,8 @@ func TestScopeIsPerNamespaceUpToFiveThenClusterWide(t *testing.T) {
 		t.Fatalf("the demand lost its own cluster: %+v", w)
 	}
 	// Nodes and capacity demands feed the node poller wants (phase 1b/1c).
-	n := m.OpenUsage("v1/nodes", nil, nil, true)
-	c := m.OpenUsage(protocol.CapacityGVR, nil, nil, true)
+	n := m.OpenUsage("v1/nodes", nil, nil, true, true)
+	c := m.OpenUsage(protocol.CapacityGVR, nil, nil, true, false)
 	if w = m.wantFor("prod-us"); !w.nodes || !w.capacity || w.pods {
 		t.Fatalf("nodes/capacity wants = %+v", w)
 	}
@@ -250,7 +250,7 @@ func TestScopeIsPerNamespaceUpToFiveThenClusterWide(t *testing.T) {
 
 func TestAbsentMetricsServerNeverPolls(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{NoMetrics: true})
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "absent", func() bool { a, _ := metricsState(m); return a == protocol.MetricsAbsent })
 	steady(t, "call count", 300*time.Millisecond, func() bool { return mt.count() == 0 })
@@ -274,7 +274,7 @@ func TestAbsentIsJudgedWithoutDemandAndRecovers(t *testing.T) {
 	mt.stale.Store(false)
 	m.runnerForTest("prod-us").invalidate()
 	waitFor(t, "unknown again once it recovers", func() bool { a, _ := metricsState(m); return a == "" })
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "ok", func() bool { a, _ := metricsState(m); return a == protocol.MetricsOK })
 }
@@ -286,7 +286,7 @@ func forbidden() error {
 func TestForbiddenRetriesAfterForbiddenRetry(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{})
 	mt.setErr(forbidden())
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "forbidden", func() bool { a, _ := metricsState(m); return a == protocol.MetricsForbidden })
 	if m.podsSnap("prod-us") != nil {
@@ -304,20 +304,20 @@ func TestForbiddenRetriesAfterForbiddenRetry(t *testing.T) {
 func TestForbiddenRetriesWhenDemandRestartsFromNothing(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{}, func(m *Manager) { m.ForbiddenRetry = time.Hour })
 	mt.setErr(forbidden())
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	waitFor(t, "forbidden", func() bool { a, _ := metricsState(m); return a == protocol.MetricsForbidden })
 	steady(t, "call count while parked for an hour", 200*time.Millisecond, func() bool { return mt.count() == 1 })
 	d.Close()
 	time.Sleep(50 * time.Millisecond)
 	mt.setErr(nil)
-	d = m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d = m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "an immediate retry, ok", func() bool { a, _ := metricsState(m); return a == protocol.MetricsOK })
 }
 
 func TestUnavailableBacksOffAndClearsStaleSnapshot(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{})
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "ok", func() bool { a, _ := metricsState(m); return a == protocol.MetricsOK })
 	if m.podsSnap("prod-us") == nil {
@@ -356,7 +356,7 @@ func TestUnavailableBacksOffAndClearsStaleSnapshot(t *testing.T) {
 
 func TestSnapshotDroppedAfterUsageKeepAndPollsStopImmediately(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{})
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	waitFor(t, "snapshot", func() bool { return m.podsSnap("prod-us") != nil })
 	d.Close()
 	time.Sleep(50 * time.Millisecond)
@@ -379,7 +379,7 @@ func TestSnapshotReachesViewsAndSurvivesAReselectInsideTheGrace(t *testing.T) {
 	}
 	defer sub.Close()
 	sub.SetUsage(true)
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	defer d.Close()
 	withUsage := func() int {
 		p := sub.Prepare()
@@ -411,7 +411,7 @@ func TestRunnerStopEndsTheUsageLoop(t *testing.T) {
 	DeselectGrace = 50 * time.Millisecond
 	defer func() { DeselectGrace = old }()
 	m, _, mt := usageManager(t, fake.Config{})
-	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true)
+	d := m.OpenUsage(ingest.PodsGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "polling", func() bool { return mt.count() >= 2 })
 	r := m.runnerForTest("prod-us")
@@ -473,7 +473,7 @@ func TestConcurrentDemandsLeaveTheDerivedWant(t *testing.T) {
 				if i%5 == 0 {
 					ns = nil
 				}
-				open = append(open, m.OpenUsage(ingest.PodsGVR, nil, ns, true))
+				open = append(open, m.OpenUsage(ingest.PodsGVR, nil, ns, true, false))
 				if len(open) > 2 {
 					open[0].Close()
 					open = open[1:]

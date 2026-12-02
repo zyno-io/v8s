@@ -14,7 +14,7 @@ const hasTone = (cols: readonly Column[] | null) => !!cols?.some(c => c.type ===
  * Subscribes one kind's list view plus a one-row count view per tone chip (only once the schema shows a tone column).
  * Count views never render rows; they only contribute `total`, so chips show live counts with nothing computed in the UI.
  */
-export function useResourceView(gvr: string, opts?: { usage?: boolean }) {
+export function useResourceView(gvr: string, opts?: { usage?: boolean; counts?: boolean }) {
     const agent = getAgent();
     const table = useTableStore();
     const state = table.of(gvr);
@@ -23,7 +23,7 @@ export function useResourceView(gvr: string, opts?: { usage?: boolean }) {
     const namespaces = computed(() => table.namespacesOf(gvr));
     const query = computed(() => stateQuery(gvr, state, namespaces.value));
 
-    const handle = agent.subscribeView(query.value, { offset: 0, limit: initialLimit() }, { usage: opts?.usage });
+    const handle = agent.subscribeView(query.value, { offset: 0, limit: initialLimit() }, { usage: opts?.usage, counts: opts?.counts });
     const counts: Record<string, ViewHandle> = {};
     const chips = chipsFor(gvr);
 

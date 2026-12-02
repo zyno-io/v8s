@@ -46,6 +46,7 @@ type connSub struct {
 	// demand is nil unless usage is set and the view's kind has a usage source.
 	namespaces []string
 	usage      bool
+	counts     bool // the view shows or sorts a count column (nodes: pods); opens a demand for kinds with mod.Counts
 	demand     *cluster.UsageDemand
 	involved   *protocol.ObjectRef // what the client sent for an involved-object events view (nil otherwise)
 	inv        *cluster.ObjectEvents
@@ -734,7 +735,7 @@ func (c *conn) dispatch(id uint32, req *rawRequest) error {
 				return
 			}
 			cs := &connSub{qid: p.QID, sub: sub, scope: res.scope, gvr: queryGVR(p.Query), clusters: p.Query.Clusters,
-				namespaces: p.Query.Namespaces, usage: p.Usage, involved: p.Query.Involved, inv: res.inv, urgent: true}
+				namespaces: p.Query.Namespaces, usage: p.Usage, counts: p.Counts, involved: p.Query.Involved, inv: res.inv, urgent: true}
 			c.subs[p.QID] = cs
 			sub.SetUsage(p.Usage)
 			c.syncDemand(cs, res.mod)
@@ -1046,6 +1047,9 @@ func (c *conn) applyUpdate(cs *connSub, id uint32, p protocol.ViewUpdateParams) 
 		cs.usage, usageChanged = *p.Usage, true
 		cs.sub.SetUsage(cs.usage)
 	}
+	if p.Counts != nil && *p.Counts != cs.counts { // likewise never bumps gen
+		cs.counts, usageChanged = *p.Counts, true
+	}
 	if p.Query != nil && (queryGVR(*p.Query) != cs.gvr || !sameInvolved(p.Query.Involved, cs.involved) ||
 		(p.Query.Involved == nil && !slices.Equal(normClusters(p.Query.Clusters), normClusters(cs.clusters)))) {
 		gvrChanged := queryGVR(*p.Query) != cs.gvr || (p.Query.Involved != nil) != (cs.involved != nil)
@@ -1123,18 +1127,19 @@ func (c *conn) applyUpdate(cs *connSub, id uint32, p protocol.ViewUpdateParams) 
 	return c.respond(id, nil)
 }
 
-// syncDemand makes cs's usage demand match its (gvr, clusters, namespaces, usage). The new demand is opened
+// syncDemand makes cs's usage demand match its (gvr, clusters, namespaces, usage, counts). The new demand is opened
 // before the old one is closed, so polling never stops and restarts for an instant (invariant 4). It does
-// nothing for a subscription that is gone, and holds no demand without the usage flag or a usage source.
+// nothing for a subscription that is gone, and holds no demand without the usage or counts flag (or a capacity card) or a usage source.
 func (c *conn) syncDemand(cs *connSub, mod *ingest.Module) {
 	if c.subs[cs.qid] != cs {
 		return
 	}
 	var nd *cluster.UsageDemand
-	// A capacity card always holds a demand (the row's requests and limits need no metrics); only its usage flag
-	// decides whether node metrics are polled.
-	if cs.involved == nil && mod != nil && mod.Usage != "" && (cs.usage || mod.Usage == "capacity") {
-		nd = c.s.opt.Manager.OpenUsage(cs.gvr, cs.clusters, cs.namespaces, cs.usage)
+	// A capacity card always holds a demand (the row's requests and limits need no metrics), and a view of a
+	// kind with a count column (nodes: pods per node) holds one only while the view asks for counts (it shows or sorts
+	// the column); only the usage flag decides whether metrics are polled.
+	if cs.involved == nil && mod != nil && mod.Usage != "" && (cs.usage || mod.Usage == "capacity" || (cs.counts && mod.Counts)) {
+		nd = c.s.opt.Manager.OpenUsage(cs.gvr, cs.clusters, cs.namespaces, cs.usage, cs.counts)
 	}
 	old := cs.demand
 	cs.demand = nd

@@ -33,7 +33,7 @@ func (m *Manager) capRow(id string) map[string]int64 {
 
 func TestNodesDemandPollsNodesNotPods(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{})
-	d := m.OpenUsage("v1/nodes", nil, nil, true)
+	d := m.OpenUsage("v1/nodes", nil, nil, true, true)
 	waitFor(t, "an immediate node poll", func() bool { return mt.nodes.Load() >= 1 })
 	waitFor(t, "polls at the interval", func() bool { return mt.nodes.Load() >= 3 })
 	if mt.count() != 0 {
@@ -70,7 +70,7 @@ func TestNodesViewReceivesUsage(t *testing.T) {
 	}
 	defer sub.Close()
 	sub.SetUsage(true)
-	d := m.OpenUsage("v1/nodes", nil, nil, true)
+	d := m.OpenUsage("v1/nodes", nil, nil, true, true)
 	defer d.Close()
 	waitFor(t, "node rows with usage", func() bool {
 		p := sub.Prepare()
@@ -93,7 +93,7 @@ func TestNodePollFailuresAreTheirOwnState(t *testing.T) {
 	mt.mu.Lock()
 	mt.nerr = forbidden()
 	mt.mu.Unlock()
-	d := m.OpenUsage("v1/nodes", nil, nil, true)
+	d := m.OpenUsage("v1/nodes", nil, nil, true, true)
 	defer d.Close()
 	waitFor(t, "forbidden", func() bool { a, _ := metricsState(m); return a == protocol.MetricsForbidden })
 	if m.nodesSnap("prod-us") != nil {
@@ -115,7 +115,7 @@ func TestCapacityDemandPublishesTheRowAndPollsOnlyNodes(t *testing.T) {
 	if m.capRow("prod-us") != nil {
 		t.Fatal("no capacity row before a card asks")
 	}
-	d := m.OpenUsage(protocol.CapacityGVR, nil, nil, true)
+	d := m.OpenUsage(protocol.CapacityGVR, nil, nil, true, false)
 	waitFor(t, "a capacity row", func() bool { return m.capRow("prod-us") != nil })
 	r := m.capRow("prod-us")
 	if r["cpuUse"] < 0 || r["nodesReporting"] == 0 {
@@ -145,7 +145,7 @@ func TestCapacityDemandPublishesTheRowAndPollsOnlyNodes(t *testing.T) {
 
 func TestCapacityWithoutMetricsServerStillShowsRequestsAndLimits(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{NoMetrics: true})
-	d := m.OpenUsage(protocol.CapacityGVR, nil, nil, true)
+	d := m.OpenUsage(protocol.CapacityGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "a capacity row", func() bool { return m.capRow("prod-us") != nil })
 	r := m.capRow("prod-us")
@@ -160,7 +160,7 @@ func TestCapacityWithoutMetricsServerStillShowsRequestsAndLimits(t *testing.T) {
 
 func TestCapacityRescansOnlyWhenSomethingChanged(t *testing.T) {
 	m, _, _ := usageManager(t, fake.Config{}, func(m *Manager) { m.UsageMinGap, m.UsageInterval = 30*time.Millisecond, time.Hour })
-	d := m.OpenUsage(protocol.CapacityGVR, nil, nil, true)
+	d := m.OpenUsage(protocol.CapacityGVR, nil, nil, true, false)
 	defer d.Close()
 	waitFor(t, "a capacity row", func() bool { return m.capRow("prod-us") != nil })
 	u := m.runnerForTest("prod-us").usage
@@ -187,7 +187,7 @@ func TestCapacityRescansOnlyWhenSomethingChanged(t *testing.T) {
 
 func TestCapacityWithoutUsageFlagStillPublishesButPollsNoNodes(t *testing.T) {
 	m, _, mt := usageManager(t, fake.Config{})
-	d := m.OpenUsage(protocol.CapacityGVR, nil, nil, false)
+	d := m.OpenUsage(protocol.CapacityGVR, nil, nil, false, false)
 	defer d.Close()
 	waitFor(t, "a capacity row", func() bool { return m.capRow("prod-us") != nil })
 	r := m.capRow("prod-us")
@@ -219,5 +219,89 @@ func TestAvailPrefersTheWantedSource(t *testing.T) {
 	u.mu.Unlock()
 	if a, _ := u.avail(); a != protocol.MetricsUnavailable {
 		t.Errorf("nothing wanted: the non-ok verdict wins, got %q", a)
+	}
+}
+
+func (m *Manager) nodeCounts(id string) *usage.Counts {
+	u := m.runnerForTest(id).usage
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.cnt.last
+}
+
+// boundPods is the number of pods bound to a node that have not finished.
+func boundPods(m *Manager, id string) uint64 {
+	var n uint64
+	m.runnerForTest(id).usage.store(ingest.PodsGVR).Scan(func(r *ingest.Row) bool {
+		if !r.Terminal() && r.Node().Value() != "" {
+			n++
+		}
+		return true
+	})
+	return n
+}
+
+func sumCounts(c *usage.Counts) uint64 {
+	var n uint64
+	for _, s := range c.Slots {
+		if s.Ver != 0 {
+			n += uint64(s.N)
+		}
+	}
+	return n
+}
+
+func TestNodesDemandWithoutUsageFlagCountsPodsAndPollsNoMetrics(t *testing.T) {
+	for _, cfg := range []fake.Config{{}, {NoMetrics: true}} {
+		m, _, mt := usageManager(t, cfg)
+		d := m.OpenUsage("v1/nodes", nil, nil, false, true)
+		waitFor(t, "node pod counts", func() bool { return m.nodeCounts("prod-us") != nil })
+		if got, want := sumCounts(m.nodeCounts("prod-us")), boundPods(m, "prod-us"); got != want || want == 0 {
+			t.Errorf("counted %d pods, want %d (non-terminal, bound)", got, want)
+		}
+		if mt.nodes.Load() != 0 || mt.count() != 0 {
+			t.Error("pod counts must not poll metrics")
+		}
+		d.Close()
+		waitFor(t, "counts dropped after UsageKeep", func() bool { return m.nodeCounts("prod-us") == nil })
+	}
+}
+
+func TestNodePodCountsRescanOnlyWhenSomethingChanged(t *testing.T) {
+	m, _, _ := usageManager(t, fake.Config{}, func(m *Manager) { m.UsageMinGap, m.UsageInterval = 30*time.Millisecond, time.Hour })
+	d := m.OpenUsage("v1/nodes", nil, nil, false, true)
+	defer d.Close()
+	waitFor(t, "node pod counts", func() bool { return m.nodeCounts("prod-us") != nil })
+	u := m.runnerForTest("prod-us").usage
+	time.Sleep(300 * time.Millisecond) // let the fake's activity settle
+	scanAt := func() time.Time {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		return u.cnt.at
+	}
+	first := scanAt()
+	pods, nodes := u.store(ingest.PodsGVR), u.store(nodesGVR)
+	ps, ns := pods.Seq(), nodes.Seq()
+	time.Sleep(150 * time.Millisecond)
+	if at := scanAt(); pods.Seq() == ps && nodes.Seq() == ns && !first.Equal(at) {
+		t.Errorf("rescanned with no change in the stores (%v -> %v)", first, at)
+	}
+}
+
+func TestNodesDemandWithoutCountsFlagDoesNotScan(t *testing.T) {
+	m, _, mt := usageManager(t, fake.Config{})
+	d := m.OpenUsage("v1/nodes", nil, nil, false, false)
+	defer d.Close()
+	if w := m.wantFor("prod-us"); w.counts || w.nodes {
+		t.Fatalf("want = %+v, a nodes demand with neither flag wants nothing", w)
+	}
+	steady(t, "no pod counts", 300*time.Millisecond, func() bool { return m.nodeCounts("prod-us") == nil })
+	if mt.nodes.Load() != 0 || mt.count() != 0 {
+		t.Error("no flag, no metrics polling")
+	}
+	u := m.OpenUsage("v1/nodes", nil, nil, true, false)
+	defer u.Close()
+	if w := m.wantFor("prod-us"); w.counts || !w.nodes {
+		t.Fatalf("usage-only want = %+v", w)
 	}
 }

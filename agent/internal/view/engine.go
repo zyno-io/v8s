@@ -28,7 +28,8 @@ type srcRec struct {
 	attached bool
 	evbuf    []store.Event
 	snap     []store.Item
-	use      *usage.Snap // the usage snapshot of this store (nil: none); cleared whenever the store changes or detaches
+	use      *usage.Snap   // the usage snapshot of this store (nil: none); cleared whenever the store changes or detaches
+	cnt      *usage.Counts // the per-node pod counts of this store (nodes only; nil: none); cleared like use
 }
 
 type srcKey struct{ cl, gv uint16 }
@@ -149,6 +150,7 @@ func (e *Engine) AttachKind(name, gvr string, st *store.Store) {
 	if rec.st != st {
 		rec.epoch++
 		rec.use = nil // invariant 1: a snapshot belongs to the store it was built from
+		rec.cnt = nil
 	}
 	rec.st, rec.attached = st, true
 	st.SetNotify(e.signal)
@@ -159,6 +161,7 @@ func (e *Engine) AttachKind(name, gvr string, st *store.Store) {
 	for _, v := range e.views {
 		if v.gv == gv {
 			v.setUse(cl, rec.use) // before replaceCluster, which sorts with it
+			v.setCnt(cl, rec.cnt)
 			changed = v.replaceCluster(cl, snap) || changed
 		}
 	}
@@ -218,10 +221,11 @@ func (e *Engine) detachLocked(rec *srcRec) {
 	rec.attached = false
 	rec.st.SetNotify(nil)
 	rec.st, rec.evbuf, rec.snap = nil, nil, nil // epoch stays: a later attach of a new store bumps it
-	rec.use = nil
+	rec.use, rec.cnt = nil, nil
 	for _, v := range e.views {
 		if v.gv == rec.gv {
 			v.setUse(rec.cl, nil)
+			v.setCnt(rec.cl, nil)
 			v.replaceCluster(rec.cl, nil)
 		}
 	}
@@ -310,6 +314,10 @@ type View struct {
 	// view sorted by a usage column (useSort) re-sorted, together under e.mu (invariant 2).
 	use     []*usage.Snap
 	useSort bool
+	// cnt is the per-node pod counts per cluster index, swapped and re-sorted (cntSort: sorted by a count column)
+	// under e.mu like use.
+	cnt     []*usage.Counts
+	cntSort bool
 }
 
 func (v *View) markDirty() {
@@ -410,10 +418,16 @@ func (e *Engine) viewFor(n *Norm) *View {
 		if c := n.Mod.Col(k.col); c != nil && c.Src == ingest.SrcUsage {
 			v.useSort = true
 		}
+		if c := n.Mod.Col(k.col); c != nil && c.Src == ingest.SrcCount {
+			v.cntSort = true
+		}
 	}
 	for _, rec := range e.srcL {
 		if rec.gv == gv && rec.attached && rec.use != nil {
 			v.setUse(rec.cl, rec.use) // before the first sort
+		}
+		if rec.gv == gv && rec.attached && rec.cnt != nil {
+			v.setCnt(rec.cl, rec.cnt)
 		}
 	}
 	// Drain every store of the gvr atomically with its snapshot so no event is applied twice;
@@ -656,8 +670,9 @@ type PendRow struct {
 	ID      uint32
 	Row     *ingest.Row
 	Cluster ingest.Str
-	Use     *usage.Slot // nil when the subscription does not show usage, or the row has no slot
-	Ver     uint32      // the wire version (see Sub.wireVer)
+	Use     *usage.Slot      // nil when the subscription does not show usage, or the row has no slot
+	Cnt     *usage.CountSlot // nil when the row has no pod count yet (nodes)
+	Ver     uint32           // the wire version (see Sub.wireVer)
 }
 
 // Pending is the diff between the subscription's current window and what the client last received.
@@ -718,9 +733,9 @@ func (s *Sub) Prepare() *Pending {
 	}
 	var rows []PendRow
 	for i := range win {
-		ver, sl := s.wireVer(&win[i])
+		ver, sl, cs := s.wireVer(&win[i])
 		if s.sentVer[ids[i]] != ver {
-			rows = append(rows, PendRow{ID: ids[i], Row: win[i].row, Cluster: e.strs[win[i].cl], Use: sl, Ver: ver})
+			rows = append(rows, PendRow{ID: ids[i], Row: win[i].row, Cluster: e.strs[win[i].cl], Use: sl, Cnt: cs, Ver: ver})
 		}
 	}
 	if !idsChanged && len(rows) == 0 && len(removed) == 0 && s.sentOnce && total == s.sentTotal && start == s.sentOffset {
@@ -781,4 +796,4 @@ func (s *Sub) Module() *ingest.Module {
 	return s.v.n.Mod
 }
 
-func (s *Sub) wireVerOf(en *entry) uint32 { v, _ := s.wireVer(en); return v }
+func (s *Sub) wireVerOf(en *entry) uint32 { v, _, _ := s.wireVer(en); return v }

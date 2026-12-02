@@ -93,6 +93,8 @@ interface View {
     window: Window;
     /** Whether the page wants usage columns filled; a resubscribe after a reconnect must carry it. */
     usage: boolean;
+    /** Whether the page shows or sorts a count column (nodes: pods); a resubscribe after a reconnect must carry it. */
+    counts: boolean;
     /** Resubscribed after a reconnect: the next flush first tells the page that wire ids restarted. */
     reset: boolean;
     rows: Map<number, Row>;
@@ -206,7 +208,7 @@ export class DataCore {
                 this.sendRequest(msg.rid, msg.method, msg.params);
                 break;
             case 'subscribe': {
-                const view = this.newView(msg.qid, msg.gen, msg.query, msg.window, !!msg.usage);
+                const view = this.newView(msg.qid, msg.gen, msg.query, msg.window, !!msg.usage, !!msg.counts);
                 this.views.set(msg.qid, view);
                 const rid = this.nextRid++;
                 this.pending.set(rid, { kind: 'subscribe', qid: msg.qid });
@@ -216,7 +218,8 @@ export class DataCore {
                     gen: msg.gen,
                     query: msg.query,
                     window: msg.window,
-                    ...(view.usage ? { usage: true } : {})
+                    ...(view.usage ? { usage: true } : {}),
+                    ...(view.counts ? { counts: true } : {})
                 });
                 break;
             }
@@ -233,7 +236,8 @@ export class DataCore {
                     gen: msg.gen,
                     query: msg.query,
                     window,
-                    ...(msg.usage !== undefined ? { usage: msg.usage } : {})
+                    ...(msg.usage !== undefined ? { usage: msg.usage } : {}),
+                    ...(msg.counts !== undefined ? { counts: msg.counts } : {})
                 });
                 break;
             }
@@ -308,7 +312,7 @@ export class DataCore {
     }
 
     /** Records a view.update on the worker's copy: gen bump, and the query/window a resubscribe would need. */
-    private noteUpdate(view: View, msg: { gen: number; query?: ViewQuery; window?: Window; usage?: boolean }): void {
+    private noteUpdate(view: View, msg: { gen: number; query?: ViewQuery; window?: Window; usage?: boolean; counts?: boolean }): void {
         if (view.inflight) view.stale = true;
         if (msg.gen > view.gen) {
             view.gen = msg.gen;
@@ -319,6 +323,7 @@ export class DataCore {
         if (msg.query) view.query = msg.query;
         if (msg.window) view.window = msg.window;
         if (msg.usage !== undefined) view.usage = msg.usage;
+        if (msg.counts !== undefined) view.counts = msg.counts;
     }
 
     /**
@@ -338,7 +343,7 @@ export class DataCore {
                 this.io.post({ t: 'flow.error', sid: msg.sid, error: unavailable });
                 return true;
             case 'subscribe':
-                this.views.set(msg.qid, this.newView(msg.qid, msg.gen, msg.query, msg.window, !!msg.usage));
+                this.views.set(msg.qid, this.newView(msg.qid, msg.gen, msg.query, msg.window, !!msg.usage, !!msg.counts));
                 return true;
             case 'update': {
                 const view = this.views.get(msg.qid);
@@ -361,13 +366,14 @@ export class DataCore {
         view.timer = null;
     }
 
-    private newView(qid: number, gen: number, query: ViewQuery, window: Window, usage = false): View {
+    private newView(qid: number, gen: number, query: ViewQuery, window: Window, usage = false, counts = false): View {
         return {
             qid,
             gen,
             query,
             window,
             usage,
+            counts,
             reset: false,
             columns: null,
             dictCols: [],
@@ -481,7 +487,14 @@ export class DataCore {
         const rid = this.nextRid++;
         this.pending.set(rid, { kind: 'subscribe', qid: view.qid });
         // The usage flag is part of the subscription: without it a reconnect would silently drop the metrics columns.
-        this.sendRequest(rid, 'view.subscribe', { qid: view.qid, gen: view.gen, query: view.query, window, ...(view.usage ? { usage: true } : {}) });
+        this.sendRequest(rid, 'view.subscribe', {
+            qid: view.qid,
+            gen: view.gen,
+            query: view.query,
+            window,
+            ...(view.usage ? { usage: true } : {}),
+            ...(view.counts ? { counts: true } : {})
+        });
     }
 
     /** Subscribes again every view the agent refused, now that the clusters it resolves against changed. A refused subscribe leaves no subscription, so the qid is free. */
@@ -500,7 +513,8 @@ export class DataCore {
                 gen: view.gen,
                 query: view.query,
                 window: { offset: view.window.offset, limit: view.window.limit },
-                ...(view.usage ? { usage: true } : {})
+                ...(view.usage ? { usage: true } : {}),
+                ...(view.counts ? { counts: true } : {})
             });
         }
     }
@@ -686,7 +700,14 @@ export class DataCore {
                 view.stale = false;
                 const rid = this.nextRid++;
                 this.pending.set(rid, { kind: 'ignore' });
-                this.sendRequest(rid, 'view.update', { qid: view.qid, gen: view.gen, query: view.query, window: view.window, usage: view.usage });
+                this.sendRequest(rid, 'view.update', {
+                    qid: view.qid,
+                    gen: view.gen,
+                    query: view.query,
+                    window: view.window,
+                    usage: view.usage,
+                    counts: view.counts
+                });
             }
         }
     }

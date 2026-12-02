@@ -240,6 +240,20 @@ func (e *Engine) buildCmp(n *Norm, v *View) cmpFn {
 				}
 				return dir(cmp.Compare(va, vb), desc)
 			})
+		case ingest.SrcCount:
+			// Uncounted rows sort last in both directions.
+			keys = append(keys, func(a, b *entry) int {
+				sa, sb := v.cntSlot(a), v.cntSlot(b)
+				switch {
+				case sa != nil && sb != nil:
+					return dir(cmp.Compare(sa.N, sb.N), desc)
+				case sa != nil:
+					return -1
+				case sb != nil:
+					return 1
+				}
+				return 0
+			})
 		case ingest.SrcCell:
 			idx := c.Idx
 			if c.Unit != "" { // a unit cell below zero is missing (encoded nil): last in both directions, as usage cells
@@ -388,6 +402,24 @@ func (e *Engine) buildKey(n *Norm, v *View) keyFn {
 					val = lim - val
 				}
 				return uint64(rank)<<62 | val
+			}
+		}
+	}
+	if len(n.sort) >= 1 {
+		if c := n.Mod.Col(n.sort[0].col); c != nil && c.Src == ingest.SrcCount {
+			// key = rank<<62 | count (inverted when descending), as for usage: uncounted rows (rank 1) stay last.
+			desc := n.sort[0].desc
+			const lim = 1<<62 - 1
+			return func(en *entry) uint64 {
+				sl := v.cntSlot(en)
+				if sl == nil {
+					return 1 << 62
+				}
+				val := uint64(sl.N)
+				if desc {
+					val = lim - val
+				}
+				return val
 			}
 		}
 	}

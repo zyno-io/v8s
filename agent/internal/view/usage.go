@@ -137,15 +137,19 @@ func (s *Sub) SetUsage(show bool) {
 }
 
 // wireVer is the version the subscription sends and diffs for a window entry: row.Ver() changes with every
-// row update and slot.Ver with every change of the slot's values, so the sum changes whenever any encoded cell
-// does (the usage.VerBase invariant). A subscription that does not show usage sees row.Ver() alone (invariant 3).
-func (s *Sub) wireVer(en *entry) (ver uint32, sl *usage.Slot) {
-	if !s.showUsage {
-		return en.row.Ver(), nil
+// row update, the count slot's Ver with every change of the node's pod count and the usage slot's Ver with every
+// change of its values, so the sum changes whenever any encoded cell does (the usage.VerBase invariant). A
+// subscription that does not show usage sees row.Ver() plus the count slot (counts need no metrics and are encoded
+// whenever the view has them), never the usage slot (invariant 3).
+func (s *Sub) wireVer(en *entry) (ver uint32, sl *usage.Slot, cs *usage.CountSlot) {
+	ver = en.row.Ver()
+	if cs = s.v.cntSlot(en); cs != nil {
+		ver += cs.Ver
 	}
-	sl = s.v.slot(en)
-	if sl == nil {
-		return en.row.Ver(), nil
+	if s.showUsage {
+		if sl = s.v.slot(en); sl != nil {
+			ver += sl.Ver
+		}
 	}
-	return en.row.Ver() + sl.Ver, sl
+	return
 }
