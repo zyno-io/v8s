@@ -231,50 +231,62 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
             </label>
             <span v-else-if="!isPod" class="muted all">All pods and containers, merged</span>
 
-            <button type="button" class="btn sm tog" :aria-pressed="follow" data-testid="logs-follow" @click="follow = !follow">Follow</button>
-            <button type="button" class="btn sm tog" :aria-pressed="timestamps" @click="timestamps = !timestamps">Timestamps</button>
-            <button type="button" class="btn sm tog" :aria-pressed="wrap" title="Wrap shows at most two lines per entry" @click="wrap = !wrap">
-                Wrap
-            </button>
-            <button
-                v-if="isPod"
-                type="button"
-                class="btn sm tog"
-                :aria-pressed="previous"
-                :disabled="!canPrevious"
-                title="Logs of the previous container instance"
-                @click="previous = !previous"
-            >
-                Previous
-            </button>
+            <div class="group" role="group" aria-label="Display options">
+                <button type="button" class="btn sm tog" :aria-pressed="follow" data-testid="logs-follow" @click="follow = !follow">Follow</button>
+                <button type="button" class="btn sm tog" :aria-pressed="timestamps" @click="timestamps = !timestamps">Timestamps</button>
+                <button type="button" class="btn sm tog" :aria-pressed="wrap" title="Wrap shows at most two lines per entry" @click="wrap = !wrap">
+                    Wrap
+                </button>
+                <button
+                    v-if="isPod"
+                    type="button"
+                    class="btn sm tog"
+                    :aria-pressed="previous"
+                    :disabled="!canPrevious"
+                    title="Logs of the previous container instance"
+                    @click="previous = !previous"
+                >
+                    Previous
+                </button>
+            </div>
 
             <label class="sel">
                 <span class="sr-only">Tail lines</span>
                 <SmartSelect v-model="tail" :options="TAIL_CHOICES" size="sm" aria-label="Tail lines" />
             </label>
 
-            <div class="field find">
-                <input v-model="query" type="search" placeholder="Search" aria-label="Search logs" data-testid="logs-search" @keydown="onSearchKey" />
-                <span class="count mono muted" data-testid="logs-count" aria-live="polite">{{ countText }}</span>
+            <div class="group find-group" role="group" aria-label="Search logs">
+                <div class="field find">
+                    <input
+                        v-model="query"
+                        type="search"
+                        placeholder="Search"
+                        aria-label="Search logs"
+                        data-testid="logs-search"
+                        @keydown="onSearchKey"
+                    />
+                    <span class="count mono muted" data-testid="logs-count" aria-live="polite">{{ countText }}</span>
+                </div>
+                <button type="button" class="btn sm" aria-label="Previous match" :disabled="!query" data-testid="logs-prev" @click="step(-1)">
+                    Prev
+                </button>
+                <button type="button" class="btn sm" aria-label="Next match" :disabled="!query" data-testid="logs-next" @click="step(1)">Next</button>
+                <button
+                    type="button"
+                    class="btn sm tog"
+                    :aria-pressed="matchCase"
+                    aria-label="Match case"
+                    title="Match case"
+                    @click="matchCase = !matchCase"
+                >
+                    Aa
+                </button>
             </div>
-            <button type="button" class="btn sm" aria-label="Previous match" :disabled="!query" data-testid="logs-prev" @click="step(-1)">
-                Prev
-            </button>
-            <button type="button" class="btn sm" aria-label="Next match" :disabled="!query" data-testid="logs-next" @click="step(1)">Next</button>
-            <button
-                type="button"
-                class="btn sm tog"
-                :aria-pressed="matchCase"
-                aria-label="Match case"
-                title="Match case"
-                @click="matchCase = !matchCase"
-            >
-                Aa
-            </button>
 
-            <span class="grow"></span>
-            <button type="button" class="btn sm" data-testid="logs-download" @click="download">Download</button>
-            <button type="button" class="btn sm" :disabled="!handle" @click="clear">Clear</button>
+            <div class="group end" role="group" aria-label="Log actions">
+                <button type="button" class="btn sm" data-testid="logs-download" @click="download">Download</button>
+                <button type="button" class="btn sm" :disabled="!handle" @click="clear">Clear</button>
+            </div>
         </div>
 
         <div class="status" role="status">
@@ -314,14 +326,21 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     height: calc(100dvh - 230px);
     min-height: 320px;
 }
-.bar {
+/* Groups don't wrap internally, so the toolbar wraps whole groups and never strands one button. */
+.bar,
+.group {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
 }
-.grow {
-    flex: 1;
+.bar {
+    flex-wrap: wrap;
+}
+.find-group {
+    flex: 1 1 220px;
+}
+.end {
+    margin-left: auto;
 }
 .all {
     font-size: 12px;
@@ -334,7 +353,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     height: 26px;
     border-radius: 5px;
     min-width: 140px;
-    flex: 0 1 220px;
+    flex: 1 1 160px;
 }
 .find input {
     font-size: 12px;
@@ -362,7 +381,8 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     .find {
         min-height: 44px;
     }
-    .bar {
+    .bar,
+    .group {
         gap: 8px;
     }
 }
@@ -370,9 +390,12 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     .logs {
         height: calc(100dvh - 190px);
     }
-    .find {
+    .find-group {
         order: 10;
         flex: 1 1 100%;
+    }
+    .end {
+        margin-left: 0;
     }
 }
 </style>
