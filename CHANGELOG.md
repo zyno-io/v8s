@@ -5,6 +5,8 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.13.2 — 2026-12-01
+
 ### Changed
 
 - Cluster selector: **+ New group** puts the cursor in the name field, and clicking elsewhere cancels it, like Esc.
