@@ -668,6 +668,11 @@ export interface ViewSubscribeParams {
    * Usage asks the agent to poll metrics.k8s.io for this view's namespaces and fill the metrics columns.
    */
   usage?: boolean;
+  /**
+   * Counts asks the agent to fill the view's count columns (nodes: pods on the node) from a periodic scan; it
+   * needs no metrics.
+   */
+  counts?: boolean;
 }
 export interface ViewSubscribeResult {
   columns: Column[];
@@ -684,6 +689,10 @@ export interface ViewUpdateParams {
    * Usage changes the subscription's usage flag (nil = unchanged). It never bumps Gen.
    */
   usage?: boolean;
+  /**
+   * Counts changes the subscription's counts flag (nil = unchanged). It never bumps Gen.
+   */
+  counts?: boolean;
 }
 export interface ViewUnsubscribeParams {
   qid: number /* uint32 */;

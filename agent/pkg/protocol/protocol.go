@@ -301,6 +301,9 @@ type ViewSubscribeParams struct {
 	Window Window    `msgpack:"window" json:"window"`
 	// Usage asks the agent to poll metrics.k8s.io for this view's namespaces and fill the metrics columns.
 	Usage bool `msgpack:"usage,omitempty" json:"usage,omitempty"`
+	// Counts asks the agent to fill the view's count columns (nodes: pods on the node) from a periodic scan; it
+	// needs no metrics.
+	Counts bool `msgpack:"counts,omitempty" json:"counts,omitempty"`
 }
 
 type ViewSubscribeResult struct {
@@ -315,6 +318,8 @@ type ViewUpdateParams struct {
 	Window *Window    `msgpack:"window,omitempty" json:"window,omitempty"`
 	// Usage changes the subscription's usage flag (nil = unchanged). It never bumps Gen.
 	Usage *bool `msgpack:"usage,omitempty" json:"usage,omitempty"`
+	// Counts changes the subscription's counts flag (nil = unchanged). It never bumps Gen.
+	Counts *bool `msgpack:"counts,omitempty" json:"counts,omitempty"`
 }
 
 type ViewUnsubscribeParams struct {

@@ -10,8 +10,9 @@ import NamespaceMenu from '@/components/NamespaceMenu.vue';
 import NodeMenu from '@/components/NodeMenu.vue';
 import ResourceTable from '@/components/ResourceTable.vue';
 import { getPodsAll, kinds } from '@/lib/agent.ts';
+import { NODES_GVR } from '@/lib/cluster-overview.ts';
 import { phaseColor } from '@/lib/colors.ts';
-import { guessUsage, planColumns } from '@/lib/columns.ts';
+import { guessCounts, guessUsage, planColumns } from '@/lib/columns.ts';
 import { formatCount } from '@/lib/format.ts';
 import { kindLabel, labelFromGvr, resolveKind } from '@/lib/kinds.ts';
 import { kindLoading } from '@/lib/loading.ts';
@@ -34,10 +35,12 @@ const settings = useSettingsStore();
 const ui = useUiStore();
 const state = table.of(props.gvr);
 // Pods and nodes subscribe with a guess of the usage flag (known keys, saved layout, sort), so the first rows already carry usage.
+const countsGuess = guessCounts(props.gvr, settings.layout(props.gvr), state.sort);
 const { handle, counts, chips, hasTone } = useResourceView(props.gvr, {
     usage:
         !(clusters.states.length > 0 && clusters.states.every(s => s.metrics === 'absent')) &&
-        guessUsage(props.gvr, settings.layout(props.gvr), state.sort)
+        guessUsage(props.gvr, settings.layout(props.gvr), state.sort),
+    counts: countsGuess
 });
 const podsAll = props.gvr === PODS_GVR ? getPodsAll() : null;
 
@@ -82,6 +85,15 @@ const pageVisible = usePageVisible(30_000);
 const sortsMetric = computed(() => state.sort.some(s => plan.value.metricKeys.includes(s.col)));
 const usageWanted = computed(() => !metricsOff.value && (plan.value.hasMetrics || sortsMetric.value) && pageVisible.value);
 watch(usageWanted, v => handle.update({ usage: v }), { immediate: true });
+// The nodes pod counts are scanned by the agent only while this page shows the Pods column or sorts by it. Until the columns
+// arrive the plan is empty, so the subscribe-time guess stands (otherwise the demand would close and reopen on every mount).
+const countsWanted = computed(
+    () =>
+        props.gvr === NODES_GVR &&
+        (handle.columns.value ? plan.value.cols.some(c => c.key === 'pods') || state.sort.some(s => s.col === 'pods') : countsGuess) &&
+        pageVisible.value
+);
+watch(countsWanted, v => handle.update({ counts: v }), { immediate: true });
 const metricTags = computed(() =>
     usageWanted.value
         ? clusters.states

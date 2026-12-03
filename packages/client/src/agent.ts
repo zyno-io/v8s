@@ -65,7 +65,9 @@ export interface ViewHandle {
     readonly window: Window;
     /** Whether the agent polls metrics.k8s.io for this view and fills the metrics columns (cpuUse, %CPU/L, …). */
     readonly usage: boolean;
-    update(patch: { query?: ViewQuery; window?: Window; usage?: boolean }): void;
+    /** Whether the agent fills this view's count columns (nodes: pods on the node) from a periodic scan; no metrics needed. */
+    readonly counts: boolean;
+    update(patch: { query?: ViewQuery; window?: Window; usage?: boolean; counts?: boolean }): void;
     close(): void;
 }
 
@@ -171,7 +173,7 @@ export interface Agent {
     call<T = unknown>(method: string, params?: unknown): Promise<T>;
     /** Subscribes to one object. The promise resolves once the agent accepted the subscription. */
     subscribeObject(ref: ObjectRef, onFrame: (frame: ObjectFrameWire) => void): Promise<ObjectSubscription>;
-    subscribeView(query: ViewQuery, window: Window, opts?: { usage?: boolean }): ViewHandle;
+    subscribeView(query: ViewQuery, window: Window, opts?: { usage?: boolean; counts?: boolean }): ViewHandle;
     /** Opens a log stream in the Data Worker. Rejects with RpcError (`write_confirm` etc.) when `stream.open` is refused. */
     openStream(type: 'logs', params: LogOpenOptions): Promise<LogStreamHandle>;
     /** Opens a Hubble flows stream in the Data Worker. Rejects with RpcError (`bad_request` for an unscoped follow, `unavailable`, …). */
@@ -260,6 +262,7 @@ export function connectAgent(opts: ConnectOptions): Promise<Agent> {
         query: ViewQuery;
         window: Window;
         usage: boolean;
+        counts: boolean;
         ids: Uint32Array;
     }
 
@@ -459,6 +462,7 @@ export function connectAgent(opts: ConnectOptions): Promise<Agent> {
                 query,
                 window,
                 usage: !!opts?.usage,
+                counts: !!opts?.counts,
                 update(patch) {
                     if (!views.has(qid)) return;
                     const msg: MainToWorker = { t: 'update', qid, gen: handle.gen };
@@ -476,7 +480,11 @@ export function connectAgent(opts: ConnectOptions): Promise<Agent> {
                         handle.usage = patch.usage;
                         msg.usage = patch.usage;
                     }
-                    if (msg.query || msg.window || msg.usage !== undefined) post(msg);
+                    if (patch.counts !== undefined && patch.counts !== handle.counts) {
+                        handle.counts = patch.counts;
+                        msg.counts = patch.counts;
+                    }
+                    if (msg.query || msg.window || msg.usage !== undefined || msg.counts !== undefined) post(msg);
                 },
                 close() {
                     if (!views.delete(qid)) return;
@@ -484,7 +492,7 @@ export function connectAgent(opts: ConnectOptions): Promise<Agent> {
                 }
             });
             views.set(qid, handle);
-            post({ t: 'subscribe', qid, gen: handle.gen, query, window, usage: handle.usage || undefined });
+            post({ t: 'subscribe', qid, gen: handle.gen, query, window, usage: handle.usage || undefined, counts: handle.counts || undefined });
             return handle;
         },
         jobs,

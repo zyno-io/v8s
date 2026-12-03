@@ -30,6 +30,7 @@ const (
 	SrcIP    // the row's IP tokens of Col.IPField, formatted at encode time (not a cell)
 	SrcUsage // derived from the row and the view's usage snapshot slot (not a cell); Col.Use says which
 	SrcRes   // read from the row's Res (requests, limits, allocatable); Col.Use says which (not a cell)
+	SrcCount // per-row count joined from the view's usage.Counts (nodes: pods on the node); not a cell; needs no metrics
 )
 
 // UseKind says which value a SrcUsage or SrcRes column shows.
@@ -95,6 +96,8 @@ type Module struct {
 	IPDetailCol string
 	// Usage says which usage source feeds the module's SrcUsage columns: "pods", "nodes", "capacity", or "" (none).
 	Usage string
+	// Counts marks a kind with a SrcCount column: a view of it holds a usage demand even without the usage flag.
+	Counts bool
 	// NoWatchList forces a paginated LIST + watch (no streaming list) for kinds whose list is not a plain API list.
 	NoWatchList bool
 	// NewAPI builds the list/watch source on a real REST client (mode B and virtual kinds). Nil: typed or Table.
@@ -144,6 +147,9 @@ func (m *Module) finish() *Module {
 		}
 		if c.Src == SrcTone {
 			m.ToneCol = true
+		}
+		if c.Src == SrcCount {
+			m.Counts = true
 		}
 		m.colIdx[c.Key] = i
 	}
@@ -202,6 +208,12 @@ func cUse(key, label, short string, k UseKind, unit string, w int, hidden bool) 
 func cRes(key, label, short string, k UseKind, unit string, w int, hidden bool) Col {
 	return Col{Column: protocol.Column{Key: key, Type: protocol.ColInt, Label: label, Short: short, Width: w, Align: "right",
 		Unit: unit, Hidden: hidden}, Src: SrcRes, Use: k, Sortable: true}
+}
+
+// cCount is a per-row count joined from the view's usage.Counts (no metrics needed). Plain int on the wire (no
+// unit); nil until the first count arrives. Not filterable.
+func cCount(key, label string, w int) Col {
+	return Col{Column: protocol.Column{Key: key, Type: protocol.ColInt, Label: label, Width: w, Align: "right"}, Src: SrcCount, Sortable: true}
 }
 
 func cInt(key, label string, w int) Col {

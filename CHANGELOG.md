@@ -5,6 +5,14 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.13.3 — 2026-12-02
+
+### Fixed
+
+- Nodes: **Pods** showed each node's pod capacity (usually 110), so every row read the same. It now shows how many pods
+  are on the node (those that haven't finished, as `kubectl describe node` counts them); it updates within a few seconds,
+  sorts, and doesn't need metrics-server. The capacity is the new **Pods alloc** column, hidden by default.
+
 ## 0.13.2 — 2026-12-01
 
 ### Changed

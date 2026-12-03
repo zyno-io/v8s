@@ -31,7 +31,7 @@ msgpack: maps with the field names in the Go tags; `ids` is a msgpack `bin`. Go 
 
 ## Views
 
-1. `view.subscribe {qid, gen, query, window, usage?}` → `{columns}`. The agent then sends a full first patch (with `ids`) as soon as rows exist, and later patches as things change.
+1. `view.subscribe {qid, gen, query, window, usage?, counts?}` → `{columns}`. The agent then sends a full first patch (with `ids`) as soon as rows exist, and later patches as things change.
 2. **Coalescing**: the first change after a quiet period flushes within 16 ms; after that at most one patch per subscription per tick. The tick is 100 ms for loopback clients and 250 ms otherwise (P0 only implements loopback). A paused subscription (P1: hidden tab) gets no ticks.
 3. **Backpressure**: at most 3 unacknowledged patch frames or 512 KiB in flight per socket; beyond that the subscription stays dirty and the next tick sends the newest state. Never a backlog.
 4. **Generations**: `view.update` with a new `query` must bump `gen`; the agent ignores an update whose `gen` is lower than the subscription's current one. Updates of one subscription apply in request order: while one is resolving a first-time generic kind (up to 20 s) later ones queue behind it, and a later one that changes the query supersedes it (the superseded request answers `conflict`). Patches carry the `gen` they were computed for; the client drops patches older than its current `gen`.
@@ -179,7 +179,7 @@ Every kind goes through the same engine; a **module** per kind supplies GVR, col
 | `batch/v1/cronjobs` | schedule, suspend, active, lastSchedule |
 | `v1/services` | type, clusterIP, externalIP, ports, selector |
 | `networking.k8s.io/v1/ingresses` | class, hosts, address, ports |
-| `v1/nodes` | status, roles, version, internalIP, os (hidden), kernel (hidden), runtime (hidden), then the usage columns cpuUse, cpuPctAlloc, cpu (CPU allocatable), memUse, memPctAlloc, memory (memory allocatable) ([Metrics](data-model.md#metrics)), pods, taints (hidden) |
+| `v1/nodes` | status, roles, version, internalIP, os (hidden), kernel (hidden), runtime (hidden), then the usage columns cpuUse, cpuPctAlloc, cpu (CPU allocatable), memUse, memPctAlloc, memory (memory allocatable) ([Metrics](data-model.md#metrics)), pods (the number of pods on the node that have not finished), podsAlloc (allocatable pods, hidden), taints (hidden) |
 | `v8s/v1/capacity` | the synthetic per-cluster capacity row behind the Overview CPU and Memory card: one row per cluster (name = the cluster id), integer cells nodes, nodesReporting, cpuAlloc, memAlloc, cpuReq, memReq, cpuLim, memLim, cpuUse, memUse, podsCounted, podsNoCPULim, podsNoMemLim (CPU in millicores, memory in MiB; `cpuUse` and `memUse` are -1 without node metrics). Not listed in `kinds.list`; a subscription with `usage: true` polls node metrics, without it the row still carries requests and limits |
 | `v1/namespaces` | status |
 | `v1/persistentvolumeclaims` | status, volume, capacity, accessModes, storageClass |
@@ -190,6 +190,8 @@ Every kind goes through the same engine; a **module** per kind supplies GVR, col
 | `networking.k8s.io/v1/networkpolicies` | podSelector, policyTypes, ingress, egress |
 | `v1/serviceaccounts` | secrets |
 | `discovery.k8s.io/v1/endpointslices` | service, addressType, ready, total |
+
+Count columns (nodes `pods`) are ints that are `null` until the agent has counted. The agent computes them only while some subscription of the cluster has `counts: true` (on `view.subscribe`, or `view.update {qid, gen, counts}`; like `usage`, a counts-only update never bumps `gen` and the flag survives a resubscribe), which the UI sets while the table shows or sorts by the column: it then rescans the pod store every few seconds. Once computed, counts are sent to every subscription of the nodes view, whatever its flags, and kept for 5 minutes after the last `counts` subscription closes. They need no metrics-server and no `usage` flag.
 
 **Generic (mode C: server-side Table).** Every other listable kind, including CRDs, ConfigMaps, Secrets and RBAC kinds, is watched with `Accept: application/json;as=Table;v=v1;g=meta.k8s.io` and `includeObject=Metadata`, so no object body (and no Secret value) reaches the agent. Columns: `cluster`, `name`, `namespace` (if namespaced), the printer columns with priority 0 (typed from `columnDefinitions`: `integer`/`number` → int, `date` → time, `boolean` → dict, everything else → str), `statusTone` when a Ready/Status/Synced/Healthy/Available/State/Phase column exists (`True`, `Running`, `2/2` → success; `False`, `Failed` → danger; `Unknown`, `Pending`, `1/2` → warning), and `createdAt`. Column keys are the lower-cased name without punctuation (`Created At` → `createdat`; reserved keys get a `_` suffix). `date` printer columns arrive from the API server as human durations (`5d3h`); the agent converts them to a timestamp rounded to the minute. A kind's schema is fixed by the first cluster that reports it; other clusters' tables are mapped by column name.
 

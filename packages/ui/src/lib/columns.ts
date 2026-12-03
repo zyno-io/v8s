@@ -342,6 +342,12 @@ export function guessUsage(gvr: string, layout: ColumnLayout | undefined, sort: 
     return false;
 }
 
+/** The subscribe-time counts guess: nodes show Pods by default, so true unless the saved layout hides it and the sort ignores it. */
+export function guessCounts(gvr: string, layout: ColumnLayout | undefined, sort: readonly { col: string }[]): boolean {
+    if (gvr !== 'v1/nodes') return false;
+    return guess(['pods'], ['pods'], layout, sort);
+}
+
 function guess(
     keys: readonly string[],
     shownByDefault: readonly string[],

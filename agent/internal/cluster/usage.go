@@ -37,14 +37,16 @@ type UsageDemand struct {
 	clusters   []string // empty = every selected cluster
 	namespaces []string // empty = all namespaces
 	usage      bool
+	counts     bool // nodes only: the view shows or sorts the pods column
 	closed     bool
 }
 
 // OpenUsage registers a demand for the usage of gvr's rows on clusters (empty = all selected) in namespaces
-// (empty = all). With usage false it registers nothing that polls. Open the replacement of a demand before
+// (empty = all). With usage false it polls no metrics, but capacity demands, and nodes demands with counts, still
+// drive local scans (the capacity row, the pods-per-node counts). Open the replacement of a demand before
 // closing the old one so demand never drops to zero for an instant (invariant 4).
-func (m *Manager) OpenUsage(gvr string, clusters, namespaces []string, usage bool) *UsageDemand {
-	d := &UsageDemand{m: m, gvr: gvr, clusters: slices.Clone(clusters), namespaces: slices.Clone(namespaces), usage: usage}
+func (m *Manager) OpenUsage(gvr string, clusters, namespaces []string, usage, counts bool) *UsageDemand {
+	d := &UsageDemand{m: m, gvr: gvr, clusters: slices.Clone(clusters), namespaces: slices.Clone(namespaces), usage: usage, counts: counts}
 	m.umu.Lock()
 	if m.demands == nil {
 		m.demands = map[*UsageDemand]struct{}{}
@@ -83,6 +85,7 @@ type usageWant struct {
 	pods     bool
 	podScope []string // namespaces; nil with pods = all
 	nodes    bool     // the node metrics poll (a nodes view with usage, or a capacity card)
+	counts   bool     // the per-node pod counts (a nodes view that shows or sorts them): local scans, no metrics
 	capacity bool     // the Overview capacity aggregate
 }
 
@@ -102,6 +105,12 @@ func (m *Manager) wantFor(id string) usageWant {
 			w.nodes = w.nodes || d.usage
 			continue
 		}
+		if d.gvr == nodesGVR {
+			// pod counts need no metrics: only a view that shows or sorts them wants them; only usage polls node metrics
+			w.counts = w.counts || d.counts
+			w.nodes = w.nodes || d.usage
+			continue
+		}
 		if !d.usage {
 			continue
 		}
@@ -114,8 +123,6 @@ func (m *Manager) wantFor(id string) usageWant {
 			for _, n := range d.namespaces {
 				set[n] = struct{}{}
 			}
-		case nodesGVR:
-			w.nodes = true
 		}
 	}
 	if w.pods && !all && len(set) <= maxScopeNamespaces {
@@ -195,6 +202,7 @@ type usageState struct {
 	seq         uint32 // usage.VerBase and only increasing (see usage.VerBase)
 	buf         []store.Item
 	cap         capState
+	cnt         cntState
 	repub       bool // republish snapshots to the engine on the next step
 }
 
@@ -275,7 +283,7 @@ func (u *usageState) republishIfDue() {
 	u.mu.Lock()
 	due := u.repub
 	u.repub = false
-	ps, ns := u.pods.snap, u.nodes.snap
+	ps, ns, cn := u.pods.snap, u.nodes.snap, u.cnt.last
 	u.mu.Unlock()
 	if !due {
 		return
@@ -285,6 +293,9 @@ func (u *usageState) republishIfDue() {
 	}
 	if ns != nil {
 		u.r.m.eng.SetUsage(u.r.id, nodesGVR, ns)
+	}
+	if cn != nil {
+		u.r.m.eng.SetCounts(u.r.id, nodesGVR, cn)
 	}
 }
 
@@ -326,11 +337,13 @@ func (u *usageState) step(now time.Time) time.Duration {
 
 	u.republishIfDue()
 
+	// Counts first: they need no metrics, so nothing below (a refused or absent metrics API) may delay them.
+	wake := min(idleWait, u.stepCounts(time.Now(), want))
+
 	// Availability is judged from discovery whether or not anything wants usage, so the UI learns that
 	// metrics-server is missing (and later that it appeared) without a poll.
 	d := r.disc.Load()
 	mr, _ := any(r.be).(kube.MetricsReader)
-	wake := idleWait
 	for _, sp := range []*source{
 		{ps: &u.pods, gvr: ingest.PodsGVR, disc: metricsPodsGVR, wanted: want.pods, scope: want.podScope},
 		{ps: &u.nodes, gvr: nodesGVR, disc: metricsNodesGVR, wanted: want.nodes, nodes: true},

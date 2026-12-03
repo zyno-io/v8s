@@ -2,7 +2,7 @@ import type { Column } from '@v8s/client';
 
 import { describe, expect, it } from 'vitest';
 
-import { gridTemplate, guessPodsUsage, guessUsage, planColumns } from '../src/lib/columns.ts';
+import { gridTemplate, guessCounts, guessPodsUsage, guessUsage, planColumns } from '../src/lib/columns.ts';
 
 const cols: Column[] = [
     { key: 'cluster', type: 'dict' },
@@ -236,6 +236,7 @@ const NODES: Column[] = [
     u('memPctAlloc', '%MEM', 'permille', { short: '%', metrics: true }),
     u('memory', 'MEM alloc', 'MiB', { short: 'alloc' }),
     { key: 'pods', type: 'int', label: 'Pods', width: 52, align: 'right' },
+    { key: 'podsAlloc', type: 'int', label: 'Pods alloc', width: 72, align: 'right', hidden: true },
     { key: 'taints', type: 'int', label: 'Taints', width: 64, hidden: true },
     { key: 'statusTone', type: 'tone', label: 'Tone', width: 40 },
     { key: 'createdAt', type: 'time', label: 'Age', width: 56, align: 'right' }
@@ -380,5 +381,14 @@ describe('planKey inputs', () => {
         const b = planColumns(PODS, { gvr: 'v1/pods', showCluster: false, layout: { shown: ['cpuLim'], hidden: ['cpuPctReq'] } });
         expect(a.grid).toBe(b.grid);
         expect(a.cols.find(c => c.subs)!.subs!.map(u => u.key)).not.toEqual(b.cols.find(c => c.subs)!.subs!.map(u => u.key));
+    });
+});
+
+describe('guessCounts', () => {
+    it('is on for nodes unless the layout hides Pods and the sort ignores it', () => {
+        expect(guessCounts('v1/nodes', undefined, [])).toBe(true);
+        expect(guessCounts('v1/nodes', { hidden: ['pods'] }, [])).toBe(false);
+        expect(guessCounts('v1/nodes', { hidden: ['pods'] }, [{ col: 'pods' }])).toBe(true);
+        expect(guessCounts('v1/pods', undefined, [])).toBe(false);
     });
 });

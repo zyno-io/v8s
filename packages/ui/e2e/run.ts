@@ -685,6 +685,35 @@ async function main() {
             await page.screenshot({ path: shot('nodes-usage') });
             await alloc.click(); // desc
             await alloc.click(); // cleared
+
+            // Pods is the live count of pods on the node (not the allocatable, which is the same on every node): numeric,
+            // descending, and not all equal. Pods is the cell before Age.
+            // Plain headers are named by their label (the arrow is aria-hidden); only usage sub-columns carry "Sort by …".
+            const podsBtn = page.getByRole('columnheader').getByRole('button', { name: 'Pods', exact: true });
+            await podsBtn.click();
+            await podsBtn.click();
+            await page.getByText('Sorted by Pods (desc)').waitFor();
+            const podCounts = () =>
+                page.evaluate(() =>
+                    [...document.querySelectorAll('.scroller .row:not(.sk)')]
+                        .map(r => r.querySelectorAll('[role="cell"]'))
+                        .map(c => c[c.length - 2]?.textContent?.trim() ?? '')
+                        .filter(t => /^\d+$/.test(t))
+                        .map(Number)
+                );
+            await page.waitForFunction(() => {
+                const v = [...document.querySelectorAll('.scroller .row:not(.sk)')]
+                    .map(r => r.querySelectorAll('[role="cell"]'))
+                    .map(c => c[c.length - 2]?.textContent?.trim() ?? '')
+                    .filter(t => /^\d+$/.test(t))
+                    .map(Number);
+                return v.length > 5 && v.every((x, i) => i === 0 || v[i - 1] >= x);
+            });
+            const counts = await podCounts();
+            assert.ok(counts.length >= 5, `numeric Pods cells: ${counts.join(' ')}`);
+            for (let i = 1; i < counts.length; i++) assert.ok(counts[i - 1] >= counts[i], `Pods not in descending order: ${counts.join(' ')}`);
+            assert.ok(new Set(counts).size > 1, `every node shows the same Pods value: ${counts.join(' ')}`);
+            await podsBtn.click(); // cleared
         });
 
         await step('overview: the capacity card shows CPU and Memory % with requests and limits', async () => {

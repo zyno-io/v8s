@@ -100,6 +100,19 @@ describe('connectAgent', () => {
         expect(h.usage).toBe(false);
     });
 
+    it('sends the counts flag on subscribe and on a counts-only update (no gen bump), and skips an unchanged one', async () => {
+        const { agent, sent } = await open();
+        const h = agent.subscribeView(Q, { offset: 0, limit: 10 }, { counts: true });
+        expect(sent.at(-1)).toMatchObject({ t: 'subscribe', counts: true });
+        expect(h.counts).toBe(true);
+        h.update({ counts: true });
+        expect(sent.filter(m => m.t === 'update')).toHaveLength(0);
+        h.update({ counts: false });
+        expect(sent.at(-1)).toMatchObject({ t: 'update', gen: 1, counts: false });
+        expect(h.gen).toBe(1);
+        expect(h.counts).toBe(false);
+    });
+
     it('exposes the subscribe error on the handle and clears it with the columns', async () => {
         const { agent, emit } = await open();
         const h = agent.subscribeView(Q, { offset: 0, limit: 10 });

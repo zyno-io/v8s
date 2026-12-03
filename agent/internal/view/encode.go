@@ -39,6 +39,12 @@ func EncodeRow(enc *msgpack.Encoder, d Dict, mod *ingest.Module, r *PendRow) err
 			_ = enc.EncodeString(row.IPText(c.IPField))
 		case ingest.SrcUsage, ingest.SrcRes:
 			encodeUsage(enc, c, r)
+		case ingest.SrcCount:
+			if r.Cnt == nil { // not counted yet: never 0
+				_ = enc.EncodeNil()
+			} else {
+				_ = enc.EncodeUint32(r.Cnt.N)
+			}
 		case ingest.SrcCell:
 			cell := row.Cell(c.Idx)
 			switch c.Type {

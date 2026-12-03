@@ -1,5 +1,6 @@
 // Package usage turns metrics.k8s.io lists into handle-indexed snapshots the view engine joins to store rows
-// when it sorts and encodes. Rows stay immutable: a poll produces a new Snap, never a row update.
+// when it sorts and encodes. Rows stay immutable: a poll produces a new Snap, never a row update. Counts (counts.go)
+// are the metrics-free sibling: per-node pod counts computed from the local stores.
 package usage
 
 import (
