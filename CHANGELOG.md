@@ -5,6 +5,12 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Changed
+
+- Deleting a resource, or uninstalling a Helm release, no longer asks you to type its name. A confirm dialog remains,
+  protected clusters still say so, and a phone holds the button to confirm. Deleting several objects, or objects in more
+  than one cluster, still types the count.
+
 ## 0.13.3 — 2026-12-02
 
 ### Fixed

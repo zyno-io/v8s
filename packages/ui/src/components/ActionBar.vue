@@ -6,7 +6,16 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ActionDef } from '@/lib/actions.ts';
 
 import { checkAccess } from '@/lib/access.ts';
-import { accessCheckFor, actionsFor, actionState, confirmPhrase, isBulkOrCross, needsTypeToConfirm, targetSummary } from '@/lib/actions.ts';
+import {
+    accessCheckFor,
+    actionsFor,
+    actionState,
+    confirmPhrase,
+    deletePhrase,
+    isBulkOrCross,
+    needsTypeToConfirm,
+    targetSummary
+} from '@/lib/actions.ts';
 import { fluxActionDefs, runFluxAction } from '@/lib/flux-actions.ts';
 import { isFluxGvr } from '@/lib/flux.ts';
 import { drainRequest } from '@/lib/jobs.ts';
@@ -196,14 +205,14 @@ function go(a: ActionDef) {
         return;
     }
     if (a.id === 'delete') {
-        const typed = needsTypeToConfirm({ ...confirmInput, destructive: true, phone: isPhone.value });
         ui.dialog = {
             type: 'confirm',
             title: targets.length === 1 ? `Delete ${props.kindLabel.toLowerCase()} ${first.name}?` : `Delete ${names(targets.length)}?`,
             body: `${summary}. This cannot be undone.`,
             confirmLabel: 'Delete',
             danger: true,
-            phrase: phraseFor(typed),
+            // Never the object name; bulk or cross-cluster types the count. A phone holds the button instead (DialogHost).
+            phrase: deletePhrase(targets.length, clusterIds.length),
             note,
             locked: !!note,
             runAs: runsAs,

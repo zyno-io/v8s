@@ -208,7 +208,7 @@ async function main() {
             await page.getByRole('toolbar', { name: 'Bulk actions' }).getByRole('button', { name: 'Clear' }).click();
         });
 
-        await step('protected clusters: the lock toggle keeps rows stable; typed confirmation only while protected', async () => {
+        await step('protected clusters: the lock toggle keeps rows stable; a single delete never types the name, protected or not', async () => {
             const toggleAll = async (pressed: boolean) => {
                 await page.locator('.cluster-btn').click();
                 const sel = page.getByRole('dialog', { name: 'Choose clusters' });
@@ -249,7 +249,7 @@ async function main() {
 
             await toggleAll(true);
             let dlg = await openDelete();
-            assert.ok(await dlg.getByLabel('Confirmation text').isVisible(), 'protected: the object name is typed');
+            assert.equal(await dlg.getByLabel('Confirmation text').count(), 0, 'protected: a single delete never types the name');
             await dlg.getByText(/Protected cluster/).waitFor();
             await dlg.getByRole('button', { name: 'Cancel' }).click();
             await page.getByTestId('drawer').getByRole('img', { name: 'Protected' }).first().waitFor();
@@ -1099,33 +1099,33 @@ async function main() {
             await ctx.close();
         });
 
-        await step('phone: destructive confirms need a hold, and node shell / port-forward / cross-cluster bulk are not offered', async () => {
-            const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-            const p = await ctx.newPage();
-            await p.goto(stack.url);
-            await connectIfAsked(p);
-            await p.goto(`http://127.0.0.1:${stack.previewPort}/pods`);
-            await p.locator('.pcard:not(.sk)').first().click();
-            await p.getByTestId('drawer').waitFor();
-            await p.getByTestId('actions-menu').click();
-            assert.equal(await p.locator('[data-action="portforward"]').count(), 0, 'no port-forward on a phone');
-            await p.locator('[data-action="delete"]').click();
-            const hold = p.getByTestId('hold-confirm');
-            const phrase = p.getByLabel('Confirmation text');
-            await hold.or(phrase).waitFor();
-            if (await hold.count()) {
+        await step(
+            'phone: a single delete needs a hold (no typed name), and node shell / port-forward / cross-cluster bulk are not offered',
+            async () => {
+                const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+                const p = await ctx.newPage();
+                await p.goto(stack.url);
+                await connectIfAsked(p);
+                await p.goto(`http://127.0.0.1:${stack.previewPort}/pods`);
+                await p.locator('.pcard:not(.sk)').first().click();
+                await p.getByTestId('drawer').waitFor();
+                await p.getByTestId('actions-menu').click();
+                assert.equal(await p.locator('[data-action="portforward"]').count(), 0, 'no port-forward on a phone');
+                await p.locator('[data-action="delete"]').click();
+                const hold = p.getByTestId('hold-confirm');
+                const phrase = p.getByLabel('Confirmation text');
+                await hold.waitFor();
+                assert.equal(await phrase.count(), 0, 'a single delete never asks to type the name');
                 const b = (await hold.boundingBox())!;
                 await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
                 await p.mouse.down();
                 await p.waitForTimeout(300);
                 await p.mouse.up();
                 assert.ok(await hold.isVisible(), 'a short press does not confirm');
-            } else {
-                assert.ok(await phrase.isVisible(), 'destructive deletes keep the typed phrase');
+                await p.keyboard.press('Escape');
+                await ctx.close();
             }
-            await p.keyboard.press('Escape');
-            await ctx.close();
-        });
+        );
 
         // ---- T3: Problems, Security, Network ----
         // Evidence and acknowledgements need the problem's string id as a view column (`problemId`); an agent without it is reported, not failed.
