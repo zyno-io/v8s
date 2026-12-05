@@ -134,8 +134,8 @@ const grouping = computed<string>({
                     id="pods-filter"
                     v-model="store.text"
                     type="search"
-                    placeholder="Search by object name"
-                    aria-label="Search problems by object name"
+                    placeholder="Search by object name or kind"
+                    aria-label="Search problems by object name or kind"
                     autocomplete="off"
                     spellcheck="false"
                 />

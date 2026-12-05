@@ -33,6 +33,7 @@ const (
 func init() {
 	ingest.Register(&ingest.Module{
 		GVR: GVR, Kind: "Problem", Namespaced: true, Curated: true, Virtual: true, Synthetic: true,
+		KindCol:     "kind",
 		DefaultSort: sortDefault(),
 		Cols: []ingest.Col{
 			ingest.ColCluster(), ingest.ColName(), ingest.ColNS(),

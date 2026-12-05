@@ -5,6 +5,8 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.14.0 — 2026-12-05
+
 ### Added
 
 - Gateway API: **HTTPRoutes** and **GRPCRoutes** show **Hostnames**, **Gateways** (parent refs) and **Backends**
@@ -17,6 +19,12 @@ release notes when the tag has no annotation.
 - Deleting a resource, uninstalling a Helm release, or rescanning a Trivy report (which deletes it) no longer asks you to
   type its name. A confirm dialog remains, protected clusters still say so, and a phone holds the button to confirm.
   Deleting several objects, or objects in more than one cluster, still types the count.
+
+### Fixed
+
+- Problems: searching for a kind such as `pod` listed only objects with "pod" in their name (CRDs like `podmonitors`,
+  Deployments like `podinfo`), never the Pod problems. The search now also matches the kind, in full (`pod`, `pods`) or
+  in part (`p`). Problems of the kind you named come first, then kinds that start with the text, then the name matches.
 
 ## 0.13.3 — 2026-12-02
 

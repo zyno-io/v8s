@@ -124,6 +124,16 @@ describe('query', () => {
         ]);
         expect(buildProblemsQuery(f, { ...plain, oldest: true }).sort.map(s => s.col)).toEqual(['severityRank', 'since', 'name']);
     });
+    it('a text puts kindMatch first, after the group key when grouped; no text changes nothing', () => {
+        const cols = (q: ReturnType<typeof buildProblemsQuery>) => q.sort.map(s => s.col + (s.desc ? '-' : ''));
+        const t = { ...f, text: ' pod ' };
+        expect(cols(buildProblemsQuery(t, plain))).toEqual(['kindMatch', 'severityRank', 'lastChanged-', 'name']);
+        expect(cols(buildProblemsQuery(t, { ...plain, oldest: true }))).toEqual(['kindMatch', 'severityRank', 'since', 'name']);
+        expect(cols(buildProblemsQuery(t, { ...plain, group: 'class' }))).toEqual(['class', 'kindMatch', 'severityRank', 'lastChanged-', 'name']);
+        expect(cols(buildProblemsQuery(t, { ...plain, aggregate: true }))).toEqual(['kindMatch', 'class', 'kind', 'namespace', 'name', 'cluster']);
+        expect(buildProblemsQuery({ ...f, text: '  ' }, plain).sort).toEqual([]);
+        expect(groupCountQuery(t, 'class', 'x').sort).toEqual([]);
+    });
     it('aggregation sorts by identity', () => {
         expect(buildProblemsQuery(f, { ...plain, aggregate: true }).sort.map(s => s.col)).toEqual(['class', 'kind', 'namespace', 'name', 'cluster']);
     });
