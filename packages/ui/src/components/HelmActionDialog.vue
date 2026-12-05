@@ -55,6 +55,7 @@ const busy = ref(false);
 const err = ref('');
 const gitopsHint = ref('');
 const jobId = ref('');
+const holdKey = ref(0);
 
 const isProt = computed(() => clusters.isProtected(props.target.cluster));
 const viaWrite = ref(false);
@@ -110,10 +111,16 @@ async function start(force = false) {
         } else {
             err.value = errorText(e);
             phase.value = 'form';
+            holdKey.value++; // a completed hold stays done: a fresh button can be held again
         }
     } finally {
         busy.value = false;
     }
+}
+
+// Uninstall asks for nothing typed, so Enter in a field (Timeout) must not submit it: only the button starts it.
+function enterInField(e: KeyboardEvent) {
+    if (props.action === 'uninstall' && e.target instanceof HTMLInputElement) e.preventDefault();
 }
 
 async function useFlux() {
@@ -174,7 +181,7 @@ onMounted(async () => {
         @cancel.prevent="emit('close')"
         @click.self="emit('close')"
     >
-        <form method="dialog" @submit.prevent="phase === 'form' && canStart && !holdStart && start()">
+        <form method="dialog" @submit.prevent="phase === 'form' && canStart && !holdStart && start()" @keydown.enter="enterInField">
             <h2 id="helm-dlg-title">{{ title }} {{ release.name }}</h2>
             <p class="muted small">
                 <span class="mono">{{ ns }}</span> on {{ clusters.displayName(target.cluster) }} · revision {{ release.revision }} ({{
@@ -242,7 +249,14 @@ onMounted(async () => {
                 <p v-if="err" class="err" role="alert">{{ err }}</p>
                 <div class="foot">
                     <button class="btn" type="button" @click="emit('close')">Cancel</button>
-                    <HoldButton v-if="holdStart" :label="title" :danger="action === 'uninstall'" :disabled="!canStart" @confirm="start()" />
+                    <HoldButton
+                        v-if="holdStart"
+                        :key="holdKey"
+                        :label="title"
+                        :danger="action === 'uninstall'"
+                        :disabled="!canStart"
+                        @confirm="start()"
+                    />
                     <button
                         v-else
                         class="btn"

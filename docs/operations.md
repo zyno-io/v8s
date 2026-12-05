@@ -8,7 +8,7 @@ Everything that changes a cluster or opens an interactive channel into it. All o
 1. **Writes switch contexts automatically.** If a cluster has a linked write context, actions the read context cannot perform (node shell, drain, edits) run through the write context; the confirm dialog names it ([auth.md](auth.md#linked-contexts-read-and-write)).
 2. **RBAC-aware UI, not RBAC-enforcing UI.** The agent asks `SelfSubjectRulesReview` (per namespace, cached) and `SelfSubjectAccessReview` (for specific verbs on specific objects) so buttons the user cannot use are disabled with a reason ("You can't `delete` pods in `payments`"). The server still decides; a stale cache produces a clean 403 toast, not a broken state.
 3. **Every mutation is previewable.** Edits and creates go through server-side dry run (`dryRun=All`) first, so admission webhooks (Kyverno, Gatekeeper) reject before the user commits.
-4. **Destructive actions confirm proportionally.** Single object: confirm dialog. Bulk, cross-cluster, or on a protected cluster: type-to-confirm with the count and cluster names spelled out.
+4. **Destructive actions confirm proportionally.** Single object: confirm dialog (on a protected cluster it names the cluster; scale and roll back there also type the object name). Bulk or cross-cluster: type the count, with the cluster names spelled out. A delete never asks for a typed name.
 5. **v8s is a GUI, not a system of record.** It keeps no long-term logs. The authoritative audit trail is the gateway's (where one is used; Warpgate records the person and the session) and the Kubernetes audit log; v8s shows a short-lived [recent activity](#recent-activity) list for the user's own convenience.
 
 ## Editing
