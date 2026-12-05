@@ -2,6 +2,8 @@ package platform
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -178,10 +180,10 @@ func routeJSON(kind, name string, accepted, resolved string) string {
 
 func TestGatewayRoutes(t *testing.T) {
 	h := ptest.New(t, gvrHTTPRoute, gvrGRPCRoute)
-	h.Put(gvrHTTPRoute, rowOf(t, decodeRoute, routeJSON("HTTPRoute", "bad-accept", "False", "True")))
-	h.Put(gvrHTTPRoute, rowOf(t, decodeRoute, routeJSON("HTTPRoute", "bad-refs", "True", "False")))
-	h.Put(gvrHTTPRoute, rowOf(t, decodeRoute, routeJSON("HTTPRoute", "fine", "True", "True")))
-	h.Put(gvrGRPCRoute, rowOf(t, decodeRoute, routeJSON("GRPCRoute", "grpc-bad", "False", "False")))
+	h.Put(gvrHTTPRoute, rowOf(t, decodeHTTPRoute, routeJSON("HTTPRoute", "bad-accept", "False", "True")))
+	h.Put(gvrHTTPRoute, rowOf(t, decodeHTTPRoute, routeJSON("HTTPRoute", "bad-refs", "True", "False")))
+	h.Put(gvrHTTPRoute, rowOf(t, decodeHTTPRoute, routeJSON("HTTPRoute", "fine", "True", "True")))
+	h.Put(gvrGRPCRoute, rowOf(t, decodeGRPCRoute, routeJSON("GRPCRoute", "grpc-bad", "False", "False")))
 	h.Pass()
 	got := map[string]bool{}
 	for _, p := range h.ByClass("gateway.route-unaccepted") {
@@ -196,7 +198,7 @@ func TestMissingOptionalKindDoesNotBlockDetector(t *testing.T) {
 	// GRPCRoute is not served: gateway.route-unaccepted still runs over the HTTPRoutes.
 	h := ptest.New(t, gvrHTTPRoute)
 	h.E.SetDiscovery(map[string]bool{GRHTTPRoutes: true})
-	h.Put(gvrHTTPRoute, rowOf(t, decodeRoute, routeJSON("HTTPRoute", "bad", "False", "True")))
+	h.Put(gvrHTTPRoute, rowOf(t, decodeHTTPRoute, routeJSON("HTTPRoute", "bad", "False", "True")))
 	h.Pass()
 	if n := len(h.ByClass("gateway.route-unaccepted")); n != 1 {
 		t.Fatalf("got %d", n)
@@ -280,5 +282,95 @@ func TestGatewayAddresses(t *testing.T) {
 	none := rowOf(t, decodeGateway, `{"kind":"Gateway","metadata":{"name":"gw2","uid":"u2","resourceVersion":"1"}}`)
 	if len(none.IPs()) != 0 {
 		t.Fatal("no addresses, no tokens")
+	}
+}
+
+// cells returns every cell of a row as a string (numbers in decimal).
+func cells(r *ingest.Row, n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		c := r.Cell(i)
+		if c.S.Value() != "" {
+			out[i] = c.S.Value()
+		} else if c.N != 0 {
+			out[i] = strconv.FormatInt(c.N, 10)
+		}
+	}
+	return out
+}
+
+func TestHTTPRouteCells(t *testing.T) {
+	many := func(n int, f string) string {
+		var parts []string
+		for i := 0; i < n; i++ {
+			parts = append(parts, fmt.Sprintf(f, i))
+		}
+		return strings.Join(parts, ",")
+	}
+	cases := []struct {
+		name, spec string
+		want       []string // hostnames, paths, gateways, backends
+	}{
+		{"mixed", `{"hostnames":["a.example.com","b.example.com"],
+			"parentRefs":[{"name":"main","namespace":"infra","sectionName":"https"},{"name":"local"},{"name":"same","namespace":"web"},{"kind":"Mesh","name":"m"},{"kind":"Service","name":"api","namespace":"server"}],
+			"rules":[{"matches":[{"path":{"type":"PathPrefix","value":"/api"},"method":"GET"},{"path":{"type":"Exact","value":"/healthz"}},{"path":{"type":"RegularExpression","value":"/v[0-9]+/.*"}},{"headers":[{"name":"x","value":"y"}]}],
+			  "backendRefs":[{"name":"api","port":8080},{"name":"noport"},{"name":"other","namespace":"x","port":80},{"group":"example.io","kind":"Bucket","name":"b"}]},
+			 {"backendRefs":[{"name":"api","port":8080}]}]}`,
+			[]string{"a.example.com, b.example.com", "/api, =/healthz, ~/v[0-9]+/.*, /", "infra/main/https, local, same, Mesh/m, Service/server/api", "api:8080, noport, x/other:80, Bucket/b"}},
+		{"empty", `{}`, []string{"*", "", "", ""}},
+		{"defaults", `{"rules":[{"matches":[{"path":{"value":"/x"}},{"path":{"type":"PathPrefix"}}]}]}`, []string{"*", "/x, /", "", ""}},
+		{"cap", `{"hostnames":[` + many(10, `"h%d"`) + `],"rules":[{"matches":[` + many(9, `{"path":{"value":"/p%d"}}`) + `]}]}`,
+			[]string{"h0, h1, h2, h3, h4, h5, h6, h7 +2", "/p0, /p1, /p2, /p3, /p4, /p5, /p6, /p7 +1", "", ""}},
+	}
+	for _, c := range cases {
+		js := `{"kind":"HTTPRoute","metadata":{"name":"r","namespace":"web","uid":"u","resourceVersion":"1"},"spec":` + c.spec + `}`
+		got := cells(rowOf(t, decodeHTTPRoute, js), 5)
+		want := append(c.want, "Accepted")
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: got %q want %q", c.name, got, want)
+		}
+	}
+}
+
+func TestGRPCRouteCells(t *testing.T) {
+	js := `{"kind":"GRPCRoute","metadata":{"name":"r","namespace":"web","uid":"u","resourceVersion":"1"},"spec":{"hostnames":["g.example.com"],
+		"parentRefs":[{"name":"main","namespace":"infra"}],
+		"rules":[{"matches":[{"method":{"service":"pay.Pay","method":"Charge"}},{"method":{"service":"pay.Pay"}},{"method":{"method":"Ping"}},{"method":{"type":"RegularExpression","service":"a.*","method":"B.*"}}],
+		  "backendRefs":[{"name":"pay","port":50051}]},{"backendRefs":[{"name":"pay","port":50051}]}]}}`
+	got := cells(rowOf(t, decodeGRPCRoute, js), 5)
+	want := []string{"g.example.com", "pay.Pay/Charge, pay.Pay/*, */Ping, ~a.*/B.*, *", "infra/main", "pay:50051", "Accepted"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestGatewayCells(t *testing.T) {
+	js := `{"kind":"Gateway","metadata":{"name":"gw","namespace":"ns","uid":"u","resourceVersion":"1"},
+		"spec":{"gatewayClassName":"istio","listeners":[{"name":"https","protocol":"HTTPS","port":443,"hostname":"*.example.com"},{"name":"http","protocol":"HTTP","port":80}]},
+		"status":{"addresses":[{"type":"IPAddress","value":"10.0.0.1"},{"type":"Hostname","value":"lb.example.com"}],
+		  "listeners":[{"attachedRoutes":2},{"attachedRoutes":3}],
+		  "conditions":[{"type":"Accepted","status":"True"},{"type":"Programmed","status":"True"}]}}`
+	got := cells(rowOf(t, decodeGateway, js), 5)
+	want := []string{"istio", "HTTPS:443 *.example.com, HTTP:80", "10.0.0.1, lb.example.com", "5", "Programmed"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+// An HTTPRoute method match is a string and a GRPCRoute one an object: either must decode, since one item that fails
+// fails the whole LIST.
+func TestRouteMethodMatchesDecodeInLists(t *testing.T) {
+	http := `{"kind":"HTTPRouteList","metadata":{"resourceVersion":"9"},"items":[
+		{"kind":"HTTPRoute","metadata":{"name":"r","namespace":"web","uid":"u","resourceVersion":"1"},
+		 "spec":{"rules":[{"matches":[{"path":{"value":"/api"},"method":"POST"}]}]}}]}`
+	if l, err := ingest.DecodePartialList([]byte(http), decodeHTTPRoute); err != nil || len(l.Items) != 1 {
+		t.Fatalf("HTTPRoute list: %v", err)
+	}
+	grpc := `{"kind":"GRPCRouteList","metadata":{"resourceVersion":"9"},"items":[
+		{"kind":"GRPCRoute","metadata":{"name":"g","namespace":"web","uid":"u","resourceVersion":"1"},
+		 "spec":{"rules":[{"matches":[{"method":{"service":"svc.S","method":"M"}},{"method":"bogus"}]}]}}]}`
+	l, err := ingest.DecodePartialList([]byte(grpc), decodeGRPCRoute)
+	if err != nil || len(l.Items) != 1 {
+		t.Fatalf("GRPCRoute list: %v", err)
 	}
 }

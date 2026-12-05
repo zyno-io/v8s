@@ -71,13 +71,41 @@ func genPlatform(w *World, c *Cluster) {
 
 	// Gateway API
 	w.putLocked("gateway.networking.k8s.io/v1/gateways", map[string]any{"metadata": objMeta("infra", "main", nil),
-		"status": map[string]any{"conditions": []any{cond("Accepted", "True", "Accepted", "", time.Hour), cond("Programmed", "True", "Programmed", "", time.Hour)}}})
+		"spec": map[string]any{"gatewayClassName": "istio", "listeners": []any{
+			map[string]any{"name": "http", "protocol": "HTTP", "port": int64(80)},
+			map[string]any{"name": "https", "protocol": "HTTPS", "port": int64(443), "hostname": "*.example.com"}}},
+		"status": map[string]any{"conditions": []any{cond("Accepted", "True", "Accepted", "", time.Hour), cond("Programmed", "True", "Programmed", "", time.Hour)},
+			"addresses": []any{map[string]any{"type": "IPAddress", "value": "192.168.100.10"}},
+			"listeners": []any{map[string]any{"name": "http", "attachedRoutes": int64(1)}, map[string]any{"name": "https", "attachedRoutes": int64(2)}}}})
 	parent := func(conds ...any) map[string]any {
 		return map[string]any{"parents": []any{map[string]any{"parentRef": map[string]any{"name": "main", "namespace": "infra"}, "conditions": conds}}}
 	}
+	svcRef := func(name string, port int64) any {
+		return map[string]any{"name": name, "port": port}
+	}
+	pathMatch := func(typ, value string) any {
+		return map[string]any{"path": map[string]any{"type": typ, "value": value}}
+	}
 	w.putLocked("gateway.networking.k8s.io/v1/httproutes", map[string]any{"metadata": objMeta(teamNS(4), "storefront", nil),
+		"spec": map[string]any{"hostnames": []any{"shop.example.com"},
+			"parentRefs": []any{map[string]any{"name": "main", "namespace": "infra", "sectionName": "https"}},
+			"rules": []any{map[string]any{"matches": []any{pathMatch("PathPrefix", "/")}, "backendRefs": []any{svcRef("storefront", 80)}},
+				map[string]any{"matches": []any{pathMatch("Exact", "/healthz")}, "backendRefs": []any{svcRef("storefront", 8081)}}}},
 		"status": parent(cond("Accepted", "False", "NoMatchingListenerHostname", "no listener matches hostname shop.example.com", 50*time.Minute), cond("ResolvedRefs", "True", "ResolvedRefs", "", 50*time.Minute))})
 	w.putLocked("gateway.networking.k8s.io/v1/httproutes", map[string]any{"metadata": objMeta(teamNS(4), "api", nil),
+		"spec": map[string]any{"hostnames": []any{"api.example.com", "api.internal.example.com"},
+			"parentRefs": []any{map[string]any{"name": "main", "namespace": "infra"}},
+			"rules": []any{map[string]any{"matches": []any{pathMatch("PathPrefix", "/v1"), pathMatch("PathPrefix", "/v2")}, "backendRefs": []any{svcRef("api", 8080)}},
+				map[string]any{"matches": []any{pathMatch("Exact", "/status")}, "backendRefs": []any{svcRef("status", 8080)}}}},
+		"status": parent(cond("Accepted", "True", "Accepted", "", time.Hour), cond("ResolvedRefs", "True", "ResolvedRefs", "", time.Hour))})
+	methodMatch := func(service, method string) any {
+		return map[string]any{"method": map[string]any{"service": service, "method": method}}
+	}
+	w.putLocked("gateway.networking.k8s.io/v1/grpcroutes", map[string]any{"metadata": objMeta(teamNS(4), "payments-grpc", nil),
+		"spec": map[string]any{"hostnames": []any{"grpc.example.com"},
+			"parentRefs": []any{map[string]any{"name": "main", "namespace": "infra", "sectionName": "https"}},
+			"rules": []any{map[string]any{"matches": []any{methodMatch("payments.Payments", "Charge"), methodMatch("payments.Payments", "")},
+				"backendRefs": []any{svcRef("payments", 50051)}}}},
 		"status": parent(cond("Accepted", "True", "Accepted", "", time.Hour), cond("ResolvedRefs", "True", "ResolvedRefs", "", time.Hour))})
 
 	// Flux controllers: source-controller is down on every other cluster

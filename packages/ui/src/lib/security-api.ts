@@ -150,8 +150,7 @@ export async function rescanReport(ref: ObjectRef, label: string): Promise<boole
         body: `Deletes the report ${ref.namespace ? ref.namespace + '/' : ''}${ref.name} on ${name}. The Trivy operator recreates it on its next reconcile, so the report is missing until then.`,
         confirmLabel: 'Delete report',
         hold: true,
-        phrase: clusters.isProtected(ref.cluster) ? ref.name : undefined,
-        note: clusters.isProtected(ref.cluster) ? 'Protected cluster: type the report name to confirm.' : undefined,
+        note: clusters.isProtected(ref.cluster) ? `Protected cluster: ${name}.` : undefined,
         locked: clusters.isProtected(ref.cluster)
     });
     if (!ok) return false;

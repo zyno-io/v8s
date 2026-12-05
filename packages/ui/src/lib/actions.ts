@@ -105,21 +105,22 @@ export interface ConfirmInput {
     clusters: readonly string[];
     /** The targets' clusters that are protected. */
     protectedClusters: readonly string[];
-    /** Destructive action (delete) on a phone: never a single tap. */
-    destructive?: boolean;
-    phone?: boolean;
 }
 
-/** Single object: plain confirm. Bulk, cross-cluster, protected-cluster, or a destructive action on a phone: type-to-confirm. */
+/** Single object: plain confirm. Bulk, cross-cluster, or protected-cluster: type-to-confirm (delete has its own rule, `deletePhrase`). */
 export function needsTypeToConfirm(i: ConfirmInput): boolean {
     if (i.count > 1 || i.clusters.length > 1) return true;
-    if (i.destructive && i.phone) return true;
     return i.clusters.some(c => i.protectedClusters.includes(c));
 }
 
 /** What the user must type: the object name for one, the count for several. */
 export function confirmPhrase(count: number, name: string): string {
     return count === 1 ? name : String(count);
+}
+
+/** What a delete asks you to type: the count for bulk or cross-cluster, never an object name (nothing for a single object). */
+export function deletePhrase(count: number, clusterCount: number): string | undefined {
+    return isBulkOrCross(count, clusterCount) ? String(count) : undefined;
 }
 
 /** Bulk or cross-cluster: always type-to-confirm, whatever the action. */

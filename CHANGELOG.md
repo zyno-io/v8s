@@ -5,6 +5,21 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.14.0 — 2026-12-05
+
+### Added
+
+- Gateway API: **HTTPRoutes** and **GRPCRoutes** show **Hostnames**, **Gateways** (parent refs) and **Backends**
+  (Service and port), plus **Paths** (`=` exact, `~` regular expression) or **Methods**, so routes can be scanned without
+  opening them. **Gateways** show **Class**, **Listeners**, **Addresses** and the number of attached **Routes**. The
+  **Parents** column on routes is replaced by **Gateways**.
+
+### Changed
+
+- Deleting a resource, uninstalling a Helm release, or rescanning a Trivy report (which deletes it) no longer asks you to
+  type its name. A confirm dialog remains, protected clusters still say so, and a phone holds the button to confirm.
+  Deleting several objects, or objects in more than one cluster, still types the count.
+
 ### Fixed
 
 - Problems: searching for a kind such as `pod` listed only objects with "pod" in their name (CRDs like `podmonitors`,
