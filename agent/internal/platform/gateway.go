@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -94,11 +95,9 @@ type routeDoc struct {
 					Type  string `json:"type"`
 					Value string `json:"value"`
 				} `json:"path"`
-				Method *struct {
-					Type    string `json:"type"`
-					Service string `json:"service"`
-					Method  string `json:"method"`
-				} `json:"method"`
+				// A string ("GET") in an HTTPRoute, an object {type, service, method} in a GRPCRoute: read lazily so
+				// neither shape fails the decode (one undecodable item fails the whole list).
+				Method json.RawMessage `json:"method"`
 			} `json:"matches"`
 			BackendRefs []struct {
 				Group     *string `json:"group"`
@@ -134,14 +133,12 @@ func (w *routeDoc) gateways() string {
 		if p.Name == "" {
 			continue
 		}
-		var s string
-		switch {
-		case p.Kind != nil && *p.Kind != "" && *p.Kind != "Gateway":
-			s = *p.Kind + "/" + p.Name
-		case p.Namespace != "" && p.Namespace != w.Metadata.Namespace:
-			s = p.Namespace + "/" + p.Name
-		default:
-			s = p.Name
+		s := p.Name
+		if p.Namespace != "" && p.Namespace != w.Metadata.Namespace {
+			s = p.Namespace + "/" + s
+		}
+		if p.Kind != nil && *p.Kind != "" && *p.Kind != "Gateway" {
+			s = *p.Kind + "/" + s
 		}
 		if p.SectionName != "" {
 			s += "/" + p.SectionName
@@ -216,11 +213,16 @@ func (w *routeDoc) methods() string {
 			items = addUnique(items, "*")
 		}
 		for _, m := range ru.Matches {
-			if m.Method == nil || (m.Method.Service == "" && m.Method.Method == "") {
+			var gm struct {
+				Type    string `json:"type"`
+				Service string `json:"service"`
+				Method  string `json:"method"`
+			}
+			if len(m.Method) == 0 || json.Unmarshal(m.Method, &gm) != nil || (gm.Service == "" && gm.Method == "") {
 				items = addUnique(items, "*")
 				continue
 			}
-			svc, meth := m.Method.Service, m.Method.Method
+			svc, meth := gm.Service, gm.Method
 			if svc == "" {
 				svc = "*"
 			}
@@ -228,7 +230,7 @@ func (w *routeDoc) methods() string {
 				meth = "*"
 			}
 			s := svc + "/" + meth
-			if m.Method.Type == "RegularExpression" {
+			if gm.Type == "RegularExpression" {
 				s = "~" + s
 			}
 			items = addUnique(items, s)
