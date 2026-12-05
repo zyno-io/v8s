@@ -62,7 +62,7 @@ Each resource type has a **view spec** (columns, projection, sort keys, actions,
 
 | Resource | Tier | Phase | Notable columns / actions |
 | --- | --- | --- | --- |
-| Namespace | Curated | P1 | status, labels; create, delete (type-to-confirm) |
+| Namespace | Curated | P1 | status, labels; create, delete (confirm dialog) |
 | Node | Curated | P1 | status, roles, version, CPU/mem allocatable, pods on the node and allocatable pods, taints, age; cordon/uncordon (P2), drain (P2), node shell (P2) |
 | Event | Curated | P1 | type, reason, object, message, count, last seen, source; global stream is Warning-only; all events of one object on demand in its Events tab |
 | Pod | Curated | P1 | ready, status reason, restarts, VPA, node, IP, age, QoS; logs, exec (P2), delete, evict, debug container (P2) |
