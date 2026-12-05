@@ -5,6 +5,13 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Added
+
+- Gateway API: **HTTPRoutes** and **GRPCRoutes** show **Hostnames**, **Gateways** (parent refs) and **Backends**
+  (Service and port), plus **Paths** (`=` exact, `~` regular expression) or **Methods**, so routes can be scanned without
+  opening them. **Gateways** show **Class**, **Listeners**, **Addresses** and the number of attached **Routes**. The
+  **Parents** column on routes is replaced by **Gateways**.
+
 ### Changed
 
 - Deleting a resource, uninstalling a Helm release, or rescanning a Trivy report (which deletes it) no longer asks you to
