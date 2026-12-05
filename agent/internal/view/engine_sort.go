@@ -119,8 +119,10 @@ func (e *Engine) buildMatch(n *Norm) func(r *ingest.Row, cl uint16) bool {
 		t := n.Text
 		if q := n.ip; q != nil { // IP-like text on a kind with IPs: name contains it, or an address matches
 			preds = append(preds, func(r *ingest.Row, _ uint16) bool { return containsFold(r.Name(), t) || q.Any(r.IPs()) })
-		} else if ki := n.kindIdx; ki >= 0 { // a kind-bearing module (problems): the name contains it, or it names the kind
-			preds = append(preds, func(r *ingest.Row, _ uint16) bool { return containsFold(r.Name(), t) || kindNamed(r.StrCell(ki), t) })
+		} else if ki := n.kindIdx; ki >= 0 { // a kind-bearing module (problems): the name contains it, or the kind starts with it
+			preds = append(preds, func(r *ingest.Row, _ uint16) bool {
+				return containsFold(r.Name(), t) || kindTier(r.StrCell(ki), t) != kindNone
+			})
 		} else {
 			preds = append(preds, func(r *ingest.Row, _ uint16) bool { return containsFold(r.Name(), t) })
 		}
@@ -198,21 +200,14 @@ func (e *Engine) buildCmp(n *Norm, v *View) cmpFn {
 			keys = append(keys, func(a, b *entry) int { return dir(cmp.Compare(a.rank, b.rank), desc) })
 			continue
 		}
-		if k.col == "kindMatch" { // Normalize admits it only with text and a KindCol; rows whose kind the text names first
+		if k.col == "kindMatch" { // Normalize admits it only with text and a KindCol: kind named, then kind prefix, then the rest
 			idx, t := n.kindIdx, n.Text
 			keys = append(keys, func(a, b *entry) int {
 				ha, hb := a.row.Cell(idx).S, b.row.Cell(idx).S
 				if ha == hb { // interned: the common case, no string work
 					return 0
 				}
-				na, nb := kindNamed(ha.Value(), t), kindNamed(hb.Value(), t)
-				if na == nb {
-					return 0
-				}
-				if na != desc {
-					return -1
-				}
-				return 1
+				return dir(cmp.Compare(kindTier(ha.Value(), t), kindTier(hb.Value(), t)), desc)
 			})
 			continue
 		}

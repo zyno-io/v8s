@@ -211,6 +211,24 @@ func containsFold(s, lowerSub string) bool {
 	return false
 }
 
+// Kind tiers of a text search over a kind-bearing module (lower ranks first).
+const (
+	kindExact  = 0 // the text names the kind: Pod for "pod" or "pods"
+	kindPrefix = 1 // the kind starts with the text: Pod and PodMonitor for "p"
+	kindNone   = 2
+)
+
+// kindTier ranks how lowerText (already lower-case) matches kind, without allocating.
+func kindTier(kind, lowerText string) int {
+	if kindNamed(kind, lowerText) {
+		return kindExact
+	}
+	if t := len(lowerText); t > 0 && t < len(kind) && strings.EqualFold(kind[:t], lowerText) {
+		return kindPrefix
+	}
+	return kindNone
+}
+
 // kindNamed reports whether lowerText (already lower-case) names kind: the kind itself or a regular plural
 // (Pod: pod, pods; Ingress: ingresses; NetworkPolicy: networkpolicies), ASCII case-insensitively, without allocating.
 func kindNamed(kind, lowerText string) bool {

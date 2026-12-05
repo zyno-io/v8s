@@ -42,6 +42,29 @@ func TestKindNamed(t *testing.T) {
 	}
 }
 
+func TestKindTier(t *testing.T) {
+	for _, c := range []struct {
+		kind, text string
+		want       int
+	}{
+		{"Pod", "pod", kindExact},
+		{"Pod", "pods", kindExact},
+		{"Pod", "p", kindPrefix},
+		{"Pod", "po", kindPrefix},
+		{"PodMonitor", "pod", kindPrefix},
+		{"PodMonitor", "podm", kindPrefix},
+		{"PodMonitor", "pods", kindNone},
+		{"Deployment", "deploy", kindPrefix},
+		{"Pod", "od", kindNone},
+		{"Pod", "", kindNone},
+		{"", "p", kindNone},
+	} {
+		if got := kindTier(c.kind, c.text); got != c.want {
+			t.Errorf("kindTier(%q, %q) = %d, want %d", c.kind, c.text, got, c.want)
+		}
+	}
+}
+
 func problemRow(name, kind, ns string, rank int64) *ingest.Row {
 	r := ingest.NewRow("uid-"+name, name, "1", ns, 0, false, 13)
 	r.PutS("warning")
@@ -97,25 +120,30 @@ func TestKindMatchOverProblems(t *testing.T) {
 		problemRow("podmonitors.x.io", "CustomResourceDefinition", "b", 1),
 		problemRow("db-1", "Pod", "b", 3),
 		problemRow("unrelated", "Node", "b", 1),
+		problemRow("prom-0", "PodMonitor", "b", 1), // kind prefix of "pod"
 	)
 	base := []protocol.Sort{{Col: "severityRank"}, {Col: "name"}}
 	with := append([]protocol.Sort{{Col: "kindMatch"}}, base...)
 
-	if got := problemNames(t, e, protocol.ViewQuery{Text: "pod", Sort: base}); got != "podinfo,podmonitors.x.io,web-1,db-1" {
+	if got := problemNames(t, e, protocol.ViewQuery{Text: "pod", Sort: base}); got != "podinfo,podmonitors.x.io,prom-0,web-1,db-1" {
 		t.Fatalf("text filter: %s", got)
 	}
-	if got := problemNames(t, e, protocol.ViewQuery{Text: "pod", Sort: with}); got != "web-1,db-1,podinfo,podmonitors.x.io" {
+	if got := problemNames(t, e, protocol.ViewQuery{Text: "pod", Sort: with}); got != "web-1,db-1,prom-0,podinfo,podmonitors.x.io" {
 		t.Fatalf("kindMatch first: %s", got)
 	}
 	if got := problemNames(t, e, protocol.ViewQuery{Text: "Pods", Sort: with}); got != "web-1,db-1" {
 		t.Fatalf("plural: %s", got)
 	}
-	if got := problemNames(t, e, protocol.ViewQuery{Text: "pod", Sort: []protocol.Sort{{Col: "kindMatch", Desc: true}, {Col: "severityRank"}, {Col: "name"}}}); got != "podinfo,podmonitors.x.io,web-1,db-1" {
+	// a partial kind still matches: "p" lists every Pod and PodMonitor problem (tied, so by severity) before name matches
+	if got := problemNames(t, e, protocol.ViewQuery{Text: "p", Sort: with}); got != "prom-0,web-1,db-1,podinfo,podmonitors.x.io" {
+		t.Fatalf("prefix: %s", got)
+	}
+	if got := problemNames(t, e, protocol.ViewQuery{Text: "pod", Sort: []protocol.Sort{{Col: "kindMatch", Desc: true}, {Col: "severityRank"}, {Col: "name"}}}); got != "podinfo,podmonitors.x.io,prom-0,web-1,db-1" {
 		t.Fatalf("desc: %s", got)
 	}
 	// group key first keeps groups contiguous: namespace a, then b, kindMatch within each
 	grouped := []protocol.Sort{{Col: "namespace"}, {Col: "kindMatch"}, {Col: "severityRank"}, {Col: "name"}}
-	if got := problemNames(t, e, protocol.ViewQuery{Text: "pod", Sort: grouped}); got != "web-1,podinfo,db-1,podmonitors.x.io" {
+	if got := problemNames(t, e, protocol.ViewQuery{Text: "pod", Sort: grouped}); got != "web-1,podinfo,db-1,prom-0,podmonitors.x.io" {
 		t.Fatalf("grouped: %s", got)
 	}
 	// empty text: the key is a no-op, same order and same view as without it
