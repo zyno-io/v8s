@@ -94,6 +94,9 @@ type Module struct {
 	IPOrder int
 	// IPDetailCol names the cell column whose value is shown as the hit's detail (EndpointSlice: service).
 	IPDetailCol string
+	// KindCol names a cell column whose value is an object kind (problems: "kind"). The view text filter also matches
+	// the kind by name, and the "kindMatch" sort ranks rows whose kind the text names first.
+	KindCol string
 	// Usage says which usage source feeds the module's SrcUsage columns: "pods", "nodes", "capacity", or "" (none).
 	Usage string
 	// Counts marks a kind with a SrcCount column: a view of it holds a usage demand even without the usage flag.

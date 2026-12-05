@@ -206,9 +206,16 @@ export function filterList(f: ProblemsFilters): Filter[] {
     return out;
 }
 
-export function sortList(s: ProblemsSort): Sort[] {
+/**
+ * `text` is the trimmed search text. When there is any, `kindMatch` ranks the problems whose kind the text names ("pod"
+ * lists Pod problems) ahead of the name matches: first in the aggregate order, right after the group key (headers rely on
+ * the group key being first), else first of the explicit order.
+ */
+export function sortList(s: ProblemsSort, text = ''): Sort[] {
+    const km: Sort[] = text ? [{ col: 'kindMatch', desc: false }] : [];
     if (s.aggregate)
         return [
+            ...km,
             { col: 'class', desc: false },
             { col: 'kind', desc: false },
             { col: 'namespace', desc: false },
@@ -226,7 +233,8 @@ export function sortList(s: ProblemsSort): Sort[] {
               { col: 'lastChanged', desc: true },
               { col: 'name', desc: false }
           ];
-    if (s.group !== 'none') return [{ col: s.group, desc: false }, ...tail];
+    if (s.group !== 'none') return [{ col: s.group, desc: false }, ...km, ...tail];
+    if (text) return [...km, ...tail];
     // The default order omits `sort` so the agent serves its own default.
     return s.oldest ? tail : [];
 }
@@ -238,13 +246,14 @@ export function buildProblemsQuery(f: ProblemsFilters, s: ProblemsSort): ViewQue
         namespaces: [...f.namespaces],
         text: f.text.trim(),
         filters: filterList(f),
-        sort: sortList(s)
+        sort: sortList(s, f.text.trim())
     };
 }
 
 /** One-row count query for a group: the same filters plus the group's own. Sort is irrelevant for a count. */
 export function groupCountQuery(f: ProblemsFilters, group: Exclude<GroupBy, 'none'>, key: string): ViewQuery {
     const q = buildProblemsQuery(f, { group: 'none', oldest: false, aggregate: false });
+    q.sort = []; // a count needs no order (and no kindMatch view of its own)
     if (group === 'cluster') q.clusters = [key];
     else if (group === 'namespace') q.namespaces = [key];
     else q.filters = [...q.filters, { col: 'class', op: 'eq', value: key }];

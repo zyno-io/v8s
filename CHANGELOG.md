@@ -5,6 +5,12 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Fixed
+
+- Problems: searching for a kind such as `pod` listed only objects with "pod" in their name (CRDs like `podmonitors`,
+  Deployments like `podinfo`), never the Pod problems. The search now also matches the kind (`pod`, `pods`), and
+  problems of that kind come first, then the name matches.
+
 ## 0.13.3 — 2026-12-02
 
 ### Fixed

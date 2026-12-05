@@ -115,7 +115,7 @@ These need Hubble. `hubble.relay-down` is on by default but only raises where a 
 
 - **Family chips.** One chip per family (Pods, Workloads, Jobs, Nodes, Network, Storage, Flux, Helm, Policy, Vulnerabilities, Network flows, Platform), each with a live count. Click a chip to show only that family. The caret on a chip opens switches for each class in the family (long-press on a phone). A chip whose classes are all off shows `off`. Class switches take effect in the agent, so a phone never receives problems it would hide, and they are saved in your settings. A class that is overridden for some clusters in the settings file is marked "overridden in N clusters".
 - **Severity.** All, Error and up, or Critical.
-- **Search.** Matches the object name. Press `/` to focus it.
+- **Search.** Matches the object name or its kind. Typing a kind (`pod`, `pods`, `Deployment`) lists that kind's problems first, then the problems whose name contains the text. Press `/` to focus it.
 - **Group by.** No grouping, class, cluster, or namespace. Namespace grouping is unavailable above 100 namespaces.
 - **Order.** Newest change first (the default), or oldest first.
 - **Merge across clusters** (in the grouping menu). Merges problems with the same class, kind, namespace, and name across clusters into one row with cluster tags, so "the `ingress-nginx` webhook is failing in 4 clusters" is one row. Needs at least two clusters and at most 2,000 problems; narrow the filters if the option is disabled.
