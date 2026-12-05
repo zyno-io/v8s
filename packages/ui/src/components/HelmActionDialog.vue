@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router';
 
 import HoldButton from '@/components/HoldButton.vue';
 import JobProgress from '@/components/JobProgress.vue';
+import LockIcon from '@/components/LockIcon.vue';
 import SmartSelect from '@/components/SmartSelect.vue';
 import { checkAccess } from '@/lib/access.ts';
 import { newRequestId } from '@/lib/actions.ts';
@@ -47,7 +48,6 @@ const keepHistory = ref(false);
 const cascade = ref<'background' | 'foreground' | 'orphan'>('background');
 const markFailed = ref(isPending(props.release.status));
 const typedName = ref('');
-const typedNs = ref('');
 const fluxAction = ref<FluxAction>('flux.reconcile');
 
 const phase = ref<'form' | 'gitops' | 'force' | 'running'>('form');
@@ -55,14 +55,15 @@ const busy = ref(false);
 const err = ref('');
 const gitopsHint = ref('');
 const jobId = ref('');
+const holdKey = ref(0);
 
 const isProt = computed(() => clusters.isProtected(props.target.cluster));
 const viaWrite = ref(false);
 const runsAs = computed(() => runAs(props.target.cluster, viaWrite.value));
 const ns = computed(() => props.target.namespace ?? props.release.namespace);
 const flux = computed(() => props.release.managedBy);
-// A phone rolls back by holding the button (uninstall and protected clusters already ask for typed names).
-const holdStart = computed(() => isPhone.value && props.action === 'rollback' && !isProt.value);
+// A phone rolls back or uninstalls by holding the button (not on a protected cluster, where rollback and retry type the release name).
+const holdStart = computed(() => isPhone.value && !(isProt.value && props.action !== 'uninstall') && props.action !== 'retry');
 const title = computed(() => ({ rollback: 'Roll back', uninstall: 'Uninstall', retry: 'Retry' })[props.action]);
 const job = computed<JobFrame | undefined>(() => getAgent().jobs.value.find(j => j.jobId === jobId.value));
 const finished = computed(() => !!job.value && !isActive(job.value));
@@ -72,12 +73,8 @@ watch(finished, f => f && emit('done'));
 const canStart = computed(() => {
     if (busy.value || !timeoutOk.value) return false;
     if (props.action === 'rollback' && !revision.value) return false;
-    // Protected clusters: every release-changing action types the release name (uninstall also the namespace), like ActionBar.
-    if (isProt.value && typedName.value.trim() !== props.release.name) return false;
-    if (props.action === 'uninstall') {
-        if (typedName.value.trim() !== props.release.name) return false;
-        if (isProt.value && typedNs.value.trim() !== ns.value) return false;
-    }
+    // Protected clusters: rollback and retry type the release name, like ActionBar. Uninstall never types a name (a note says so).
+    if (isProt.value && props.action !== 'uninstall' && typedName.value.trim() !== props.release.name) return false;
     return true;
 });
 
@@ -114,10 +111,16 @@ async function start(force = false) {
         } else {
             err.value = errorText(e);
             phase.value = 'form';
+            holdKey.value++; // a completed hold stays done: a fresh button can be held again
         }
     } finally {
         busy.value = false;
     }
+}
+
+// Uninstall asks for nothing typed, so Enter in a field (Timeout) must not submit it: only the button starts it.
+function enterInField(e: KeyboardEvent) {
+    if (props.action === 'uninstall' && e.target instanceof HTMLInputElement) e.preventDefault();
 }
 
 async function useFlux() {
@@ -178,7 +181,7 @@ onMounted(async () => {
         @cancel.prevent="emit('close')"
         @click.self="emit('close')"
     >
-        <form method="dialog" @submit.prevent="phase === 'form' && canStart && !holdStart && start()">
+        <form method="dialog" @submit.prevent="phase === 'form' && canStart && !holdStart && start()" @keydown.enter="enterInField">
             <h2 id="helm-dlg-title">{{ title }} {{ release.name }}</h2>
             <p class="muted small">
                 <span class="mono">{{ ns }}</span> on {{ clusters.displayName(target.cluster) }} · revision {{ release.revision }} ({{
@@ -227,37 +230,33 @@ onMounted(async () => {
                         Force replacement deletes and recreates resources that cannot be patched, which can cause downtime.
                     </p>
                 </template>
-                <template v-if="action === 'uninstall' || isProt">
-                    <label class="fld"
-                        >{{ isProt ? 'This is a protected cluster. ' : '' }}Type <b class="mono">{{ release.name }}</b> to confirm
-                        <span class="field"
-                            ><input
-                                v-model="typedName"
-                                type="text"
-                                autocomplete="off"
-                                spellcheck="false"
-                                aria-label="Release name"
-                                data-testid="helm-confirm-name"
-                        /></span>
-                    </label>
-                    <label v-if="isProt && action === 'uninstall'" class="fld"
-                        >This is a protected cluster. Type the namespace <b class="mono">{{ ns }}</b>
-                        <span class="field"
-                            ><input
-                                v-model="typedNs"
-                                type="text"
-                                autocomplete="off"
-                                spellcheck="false"
-                                aria-label="Namespace"
-                                data-testid="helm-confirm-ns"
-                        /></span>
-                    </label>
-                </template>
+                <p v-if="isProt && action === 'uninstall'" class="note tag warning" data-testid="helm-protected-note">
+                    <LockIcon :size="12" />Protected cluster: {{ clusters.displayName(target.cluster) }}.
+                </p>
+                <label v-else-if="isProt" class="fld"
+                    >This is a protected cluster. Type <b class="mono">{{ release.name }}</b> to confirm
+                    <span class="field"
+                        ><input
+                            v-model="typedName"
+                            type="text"
+                            autocomplete="off"
+                            spellcheck="false"
+                            aria-label="Release name"
+                            data-testid="helm-confirm-name"
+                    /></span>
+                </label>
                 <p class="runas" data-testid="runas">{{ runsAs }}</p>
                 <p v-if="err" class="err" role="alert">{{ err }}</p>
                 <div class="foot">
                     <button class="btn" type="button" @click="emit('close')">Cancel</button>
-                    <HoldButton v-if="holdStart" label="Roll back" :danger="false" :disabled="!canStart" @confirm="start()" />
+                    <HoldButton
+                        v-if="holdStart"
+                        :key="holdKey"
+                        :label="title"
+                        :danger="action === 'uninstall'"
+                        :disabled="!canStart"
+                        @confirm="start()"
+                    />
                     <button
                         v-else
                         class="btn"
@@ -378,6 +377,15 @@ p {
 }
 .hint {
     margin-top: 6px;
+}
+.note {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    align-self: flex-start;
+    height: auto;
+    padding: 3px 7px;
+    white-space: normal;
 }
 .foot {
     display: flex;

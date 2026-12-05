@@ -271,8 +271,8 @@ const suggestions = computed(() =>
                             :aria-label="`Protect ${c.name}`"
                             :title="
                                 isProt(c.id)
-                                    ? 'Protected: destructive actions ask you to type the name to confirm. Click to unprotect.'
-                                    : 'Destructive actions on a protected cluster ask you to type the name to confirm.'
+                                    ? 'Protected: scale, roll back and other risky actions ask you to type the name to confirm. Click to unprotect.'
+                                    : 'Scale, roll back and other risky actions on a protected cluster ask you to type the name to confirm.'
                             "
                             data-testid="protect-toggle"
                             @click="toggleProtect(c.id)"

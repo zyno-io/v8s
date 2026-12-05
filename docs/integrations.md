@@ -97,7 +97,7 @@ Performed by the agent with the Helm 4 SDK (`action.Rollback`, `action.Uninstall
 | Action | Behavior |
 | --- | --- |
 | Rollback | to a chosen revision; options wait, timeout, cleanup-on-fail, force (behind confirm) |
-| Uninstall | options keep-history, wait, timeout, cascade policy; type-to-confirm on protected clusters |
+| Uninstall | options keep-history, wait, timeout, cascade policy; a confirm that names a protected cluster, never a typed name |
 | Retry | for a `failed` or stuck `pending-*` release: re-run the last upgrade with the stored chart and values (no chart repo access needed; it is in the release). For a stuck `pending-*`, offer "mark failed" first, which is what people do by hand today |
 | Upgrade with edited values | edit values YAML, preview the manifest diff via dry run, apply. P3, not MVP |
 

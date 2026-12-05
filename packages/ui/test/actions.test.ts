@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { accessCheckFor, actionById, actionsFor, actionState, confirmPhrase, needsTypeToConfirm, newRequestId } from '../src/lib/actions.ts';
+import {
+    accessCheckFor,
+    actionById,
+    actionsFor,
+    actionState,
+    confirmPhrase,
+    deletePhrase,
+    needsTypeToConfirm,
+    newRequestId
+} from '../src/lib/actions.ts';
 
 describe('actionsFor', () => {
     it('offers kind-specific actions and always Delete last', () => {
@@ -107,6 +116,17 @@ describe('needsTypeToConfirm', () => {
     });
 });
 
+describe('deletePhrase', () => {
+    it('single object: never a phrase, protected cluster or not', () => {
+        expect(deletePhrase(1, 1)).toBeUndefined();
+    });
+    it('bulk or cross-cluster: the count', () => {
+        expect(deletePhrase(3, 1)).toBe('3');
+        expect(deletePhrase(1, 2)).toBe('1');
+        expect(deletePhrase(5, 2)).toBe('5');
+    });
+});
+
 describe('newRequestId', () => {
     it('returns distinct v4 uuids', () => {
         const a = newRequestId();
@@ -116,14 +136,6 @@ describe('newRequestId', () => {
 });
 
 describe('confirm helpers', () => {
-    const base = { count: 1, clusters: ['a'], protectedClusters: [] as string[] };
-
-    it('a destructive action on a phone is always type-to-confirm', () => {
-        expect(needsTypeToConfirm({ ...base, destructive: true })).toBe(false);
-        expect(needsTypeToConfirm({ ...base, destructive: true, phone: true })).toBe(true);
-        expect(needsTypeToConfirm({ ...base, phone: true })).toBe(false);
-    });
-
     it('bulk or cross-cluster detection', async () => {
         const { isBulkOrCross } = await import('../src/lib/actions.ts');
         expect(isBulkOrCross(1, 1)).toBe(false);

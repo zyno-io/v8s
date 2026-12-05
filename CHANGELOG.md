@@ -12,6 +12,12 @@ release notes when the tag has no annotation.
   opening them. **Gateways** show **Class**, **Listeners**, **Addresses** and the number of attached **Routes**. The
   **Parents** column on routes is replaced by **Gateways**.
 
+### Changed
+
+- Deleting a resource, uninstalling a Helm release, or rescanning a Trivy report (which deletes it) no longer asks you to
+  type its name. A confirm dialog remains, protected clusters still say so, and a phone holds the button to confirm.
+  Deleting several objects, or objects in more than one cluster, still types the count.
+
 ## 0.13.3 — 2026-12-02
 
 ### Fixed
