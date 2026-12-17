@@ -5,6 +5,12 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Added
+
+- Nodes: a node's **Overview** shows **CPU** and **Memory** as usage against the node's allocatable, with the same
+  percentage and green, amber or red bar as the Nodes table (`48%  7.63 of 15.9 cores`). Without metrics-server it shows
+  the allocatable and says why there is no usage.
+
 ## 0.14.0 — 2026-12-05
 
 ### Added
