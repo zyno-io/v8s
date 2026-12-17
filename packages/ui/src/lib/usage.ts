@@ -38,7 +38,7 @@ function line(
 }
 
 /** A node row's line: usage against the node's own allocatable. */
-function nodeLine(name: 'CPU' | 'MEM', fmt: (n: number) => string, used: number | null, alloc: number | null, pAlloc: number | null): string {
+export function nodeLine(name: 'CPU' | 'MEM', fmt: (n: number) => string, used: number | null, alloc: number | null, pAlloc: number | null): string {
     const parts = [used == null ? `${name} no data` : `${name} ${fmt(used)} used`];
     if (alloc == null) parts.push('no allocatable');
     else parts.push(`${pAlloc != null && pAlloc >= 0 ? `${pct(pAlloc)}% of ` : ''}${fmt(alloc)} allocatable`);

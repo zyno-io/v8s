@@ -956,6 +956,13 @@ async function main() {
             await page.getByLabel('Command', { exact: true }).press('Enter');
             await page.getByRole('button', { name: /^Namespace: payments/ }).waitFor();
             await openFromTable('nodes', '/r/v1/nodes', /prod-us\s*node-3(?!\d)/, 'node-3');
+            // The Overview repeats the table's usage: CPU and Memory as a percentage of allocatable on a tiered bar, then the amounts.
+            const use = page.getByTestId('node-usage');
+            await use.locator('.b').nth(1).waitFor({ timeout: 30000 });
+            const lines = await use.allInnerTexts();
+            assert.match(lines[0], /^[\d.]+%\s+[\d.]+ of [\d.]+ cores$/, `node CPU line: ${lines[0]}`);
+            assert.match(lines[1], /^[\d.]+%\s+[\d.]+ of [\d.]+ GiB$/, `node Memory line: ${lines[1]}`);
+            assert.match((await use.locator('.b').first().getAttribute('class')) ?? '', /\b(ok|warn|hot)\b/);
             await page.getByTestId('node-pods').click();
             await page.waitForURL(/\/pods(?:\?|$)/);
             const nodeBtn = page.getByRole('button', { name: /^Node: node-3/ });

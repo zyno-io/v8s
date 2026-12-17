@@ -14,6 +14,7 @@ import { openObject } from '@/lib/drawer.ts';
 import { formatAge } from '@/lib/format.ts';
 import { resolveKind } from '@/lib/kinds.ts';
 import { errorText } from '@/lib/mutations.ts';
+import { useNodeUsage } from '@/lib/node-usage.ts';
 import { conditionsOf, conditionTone, GITOPS_LABEL, keyFields, objectStatus, podContainers, stringMap } from '@/lib/overview.ts';
 import { listsPods } from '@/lib/related.ts';
 import { ownerTarget } from '@/lib/row-keys.ts';
@@ -92,6 +93,11 @@ watch(
     },
     { immediate: true }
 );
+// A node's CPU and memory against its allocatable, in the Nodes table's percentage-and-bar language (empty for other kinds).
+const nodeUsage = useNodeUsage(
+    () => props.target,
+    () => clusters.stateById.get(props.target.cluster)?.metrics
+);
 const isSecret = computed(() => props.target.gvr === 'v1/secrets');
 </script>
 
@@ -148,6 +154,14 @@ const isSecret = computed(() => props.target.gvr === 'v1/secrets');
             <template v-for="f in fields" :key="f.label"
                 ><dt class="lbl">{{ f.label }}</dt>
                 <dd :class="{ mono: f.mono }">{{ f.value }}</dd></template
+            >
+            <template v-for="u in nodeUsage" :key="u.label"
+                ><dt class="lbl">{{ u.label }}</dt>
+                <dd class="nuse" :title="u.title" data-testid="node-usage">
+                    <span class="ub"><span :class="u.cls" :style="u.fill">{{ u.pct }}</span></span>
+                    <span v-if="u.amount">{{ u.amount }}</span>
+                    <span v-if="u.note" class="muted">{{ u.note }}</span>
+                </dd></template
             >
             <dt class="lbl">Owners</dt>
             <dd>
@@ -298,6 +312,18 @@ dd {
     gap: 6px;
     flex-wrap: wrap;
     align-items: center;
+}
+/* A node's usage: the usage block's percentage cell (app.scss `.ub`: softer digits on a bar that fills from the bottom), then the amounts. */
+.nuse {
+    word-break: normal;
+    gap: 8px;
+}
+.nuse .ub {
+    display: inline-grid;
+    width: auto;
+    min-width: 44px;
+    line-height: 22px;
+    font-variant-numeric: tabular-nums;
 }
 /* A status tag that opens the Related tab: keeps its tone color, reads as clickable. */
 .go {
