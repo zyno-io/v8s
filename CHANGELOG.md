@@ -5,6 +5,8 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.15.0 — 2026-12-17
+
 ### Added
 
 - Nodes: a node's **Overview** shows **CPU** and **Memory** as usage against the node's allocatable, with the same
