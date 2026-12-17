@@ -45,8 +45,8 @@ describe('nodeUsageLines', () => {
         });
         expect(absent[1]).toMatchObject({ pct: '—', amount: '31 GiB allocatable' });
         expect(nodeUsageLines(COLS, row(null, null, 15890, null, null, 31744), 'forbidden')![0].note).toBe('usage: metrics not allowed');
-        expect(nodeUsageLines(COLS, row(null, null, 15890, null, null, 31744), 'ok')![0].note).toBe('usage: this node reports no metrics');
-        // before the first poll answers: no claim about why
+        // the cluster's metrics work but this row has no figure (the node poll has not answered yet): a dash, no claim about why
+        expect(nodeUsageLines(COLS, row(null, null, 15890, null, null, 31744), 'ok')![0].note).toBe('');
         expect(nodeUsageLines(COLS, row(null, null, 15890, null, null, 31744), undefined)![0].note).toBe('');
     });
 

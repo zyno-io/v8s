@@ -60,7 +60,8 @@ export function nodeUsageLines(columns: readonly Column[] | null, row: Row | und
                     : used == null
                       ? `${short(alloc, per)} ${unit} allocatable`
                       : `${short(used, per)} of ${short(alloc, per)} ${unit}`,
-            note: used == null ? usageNote(metrics, 1) || (metrics === 'ok' ? 'usage: this node reports no metrics' : '') : '',
+            // `metrics` is the cluster's verdict, not this node's poll: with `ok` and no figure yet (first poll pending) nothing is claimed
+            note: used == null ? usageNote(metrics, 1) : '',
             title: nodeLine(label === 'CPU' ? 'CPU' : 'MEM', fmt, used, alloc, p)
         };
     };
