@@ -19,8 +19,16 @@ release notes when the tag has no annotation.
   scrolls sideways above the search, and the log starts about 95 px higher.
 - Detail page on a touch screen: tabs and the close button are 44 px targets.
 
+- Vulnerabilities on a phone: the title, Refresh and Scan now share one line, the source, exposure and critical filters
+  are one line that scrolls sideways, and so are the severity totals. The first image is about 140 px higher.
+- Diffs on a phone (Helm revisions, YAML review) are one column: an unchanged line once, a changed line as old then new.
+
 ### Fixed
 
+- Helm release page: the header, tabs and content were centered and only as wide as their content, and on a phone the
+  History table made the whole page wider than the screen. They fill the panel now, and the table scrolls in its own
+  box. On a phone the release name is no longer shown twice.
+- Detail page on a phone: a long `Kind · namespace` line no longer wraps under the Actions button.
 - Problems on a phone: the "Some checks are unavailable in …" notices showed only their **Dismiss** button, with no
   text, and one notice per cluster could push the list off the screen. The text is back, and several notices fold into
   one line.

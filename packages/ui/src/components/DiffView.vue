@@ -14,14 +14,12 @@ const blocks = computed(() => collapseContext(rows.value, 3));
     <div class="diff card" role="group" :aria-label="`${leftLabel} compared with ${rightLabel}`">
         <div class="cap">{{ leftLabel }}</div>
         <div class="cap r">{{ rightLabel }} <span class="muted n">{{ changes }} line{{ changes === 1 ? '' : 's' }} changed</span></div>
-        <p v-if="!changes" class="same muted">No differences.</p>
+        <p v-if="!changes" class="nodiff muted">No differences.</p>
         <template v-for="(b, bi) in blocks" :key="bi">
             <template v-if="b.type === 'rows'">
                 <template v-for="(r, ri) in b.rows" :key="ri">
-                    <div class="side" :class="r.kind">
-                        <span class="ln">{{ r.l?.n ?? '' }}</span><span class="code mono">{{ r.l?.t ?? '' }}</span>
-                    </div>
-                    <div class="side r" :class="r.kind">
+                    <div class="dl" :class="r.kind"><span class="ln">{{ r.l?.n ?? '' }}</span><span class="code mono">{{ r.l?.t ?? '' }}</span></div>
+                    <div class="dl r" :class="r.kind">
                         <span class="ln">{{ r.r?.n ?? '' }}</span><span class="code mono">{{ r.r?.t ?? '' }}</span>
                     </div>
                 </template>
@@ -54,7 +52,7 @@ const blocks = computed(() => collapseContext(rows.value, 3));
     z-index: 1;
 }
 .cap.r,
-.side.r {
+.dl.r {
     border-left: 1px solid var(--border);
 }
 .n {
@@ -63,7 +61,7 @@ const blocks = computed(() => collapseContext(rows.value, 3));
     font-weight: 400;
     margin-left: 6px;
 }
-.side {
+.dl {
     display: flex;
     min-width: 0;
 }
@@ -85,16 +83,16 @@ const blocks = computed(() => collapseContext(rows.value, 3));
     line-height: 20px;
     padding-right: 6px;
 }
-.side.del .code,
-.side.chg:not(.r) .code {
+.dl.del .code,
+.dl.chg:not(.r) .code {
     background: var(--danger-soft);
 }
-.side.add.r .code,
-.side.chg.r .code {
+.dl.add.r .code,
+.dl.chg.r .code {
     background: var(--success-soft);
 }
-.side.add:not(.r),
-.side.del.r {
+.dl.add:not(.r),
+.dl.del.r {
     background: var(--s2);
 }
 .skip {
@@ -104,8 +102,24 @@ const blocks = computed(() => collapseContext(rows.value, 3));
     background: var(--s2);
     font-size: 11px;
 }
-.same {
+.nodiff {
     grid-column: 1 / -1;
     margin: 8px 10px;
+}
+/* A phone has no room for two columns of code: one column, an unchanged line once, a changed line as old then new. */
+@media (max-width: 639.98px) {
+    .diff {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .cap:not(.r),
+    .dl.same.r,
+    .dl.add:not(.r),
+    .dl.del.r {
+        display: none;
+    }
+    .cap.r,
+    .dl.r {
+        border-left: 0;
+    }
 }
 </style>

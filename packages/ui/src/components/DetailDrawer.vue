@@ -588,6 +588,16 @@ h2 {
         width: 100vw;
         top: 0;
     }
+    /* kind and namespace stay on one line next to the Actions button */
+    .meta > .small {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .meta > .tag {
+        flex: none;
+    }
     .grip {
         display: none;
     }
