@@ -12,6 +12,7 @@ import { errorText } from '@/lib/mutations.ts';
 import { moveStoredRecent } from '@/lib/recent-namespaces.ts';
 import { renameStoredGroup } from '@/lib/remember.ts';
 import { deleteGroupPatch, dismissedLinks, groupList, groupPatch, renameGroupPatch } from '@/lib/settings.ts';
+import { isPhone, isShort } from '@/lib/viewport.ts';
 import { useClustersStore } from '@/stores/clusters.ts';
 import { useSettingsStore } from '@/stores/settings.ts';
 
@@ -84,6 +85,9 @@ function connect() {
 // ---- groups: create, rename, delete ----
 const managing = ref(false);
 const creating = ref(false);
+/** A touch layout with no groups yet: the Groups block would be a heading over one button, so it is left out and
+ *  New group moves to the foot. It comes back as soon as a group exists or one is being named. */
+const noGroups = computed(() => (isPhone.value || isShort.value) && !groups.value.length && !fixedGroups.value.length && !creating.value);
 const newName = ref('');
 const renaming = ref('');
 const renameTo = ref('');
@@ -163,7 +167,7 @@ const suggestions = computed(() =>
         <div class="backdrop" @mousedown="clusters.close()"></div>
         <section class="floating panel" role="dialog" aria-label="Choose clusters">
             <div class="head">
-                <div class="hl">
+                <div v-if="!noGroups" class="hl">
                     <span class="lbl">Groups</span>
                     <span class="muted small khint">click selects a group, shift-click adds it</span>
                     <div class="grow"></div>
@@ -171,7 +175,7 @@ const suggestions = computed(() =>
                         {{ managing ? 'Done' : 'Manage' }}
                     </button>
                 </div>
-                <div class="gchips">
+                <div v-if="!noGroups" class="gchips">
                     <button
                         v-for="[g, ids] in fixedGroups"
                         :key="'fixed:' + g"
@@ -298,6 +302,7 @@ const suggestions = computed(() =>
                 <button class="btn ghost sm" type="button" aria-haspopup="dialog" data-testid="linked-open" @click="linkedOpen = true">
                     Linked contexts…{{ linkCount ? ` (${linkCount})` : '' }}
                 </button>
+                <button v-if="noGroups" class="btn ghost sm" type="button" data-testid="new-group-foot" @click="creating = true">New group…</button>
                 <div class="grow"></div>
                 <button class="btn" type="button" @click="clusters.close()">Cancel</button>
                 <button class="btn primary" type="button" :disabled="clusters.connecting" @click="connect">
