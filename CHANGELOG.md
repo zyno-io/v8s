@@ -32,7 +32,8 @@ release notes when the tag has no annotation.
 - Phone: a detail page's **Actions** open as a sheet at the bottom with 48 px rows, instead of a small menu in the top
   corner. The shell's extra keys (Esc, Tab, Ctrl, arrows) are one line that scrolls sideways, and with the on-screen
   keyboard up the detail page and a docked node shell end at the keyboard, so the prompt and the keys stay in view.
-  Opening the cluster selector on a touch screen no longer raises the keyboard. YAML wraps long lines by default on a
+  Opening the cluster selector on a touch screen no longer raises the keyboard, and with no groups yet its empty
+  Groups block is gone (New group is at the bottom), leaving the room to the cluster list. YAML wraps long lines by default on a
   phone, and the edit toolbar fits one line.
 
 ### Fixed
