@@ -1102,6 +1102,33 @@ async function main() {
             await ctx.close();
         });
 
+        await step('installed app: opens without a network from the service worker, and comes back when the network does', async () => {
+            const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+            const p = await ctx.newPage();
+            await p.goto(stack.url);
+            await connectIfAsked(p);
+            await p.waitForURL(/\/problems/);
+            await p.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+            // the worker took control after the first load; a second load puts the page and its bundles in its cache
+            await p.reload();
+            await p.locator('.pcard:not(.sk)').first().waitFor({ timeout: 20000 });
+            const cached = await p.evaluate(async () => (await (await caches.open('v8s-shell-1')).keys()).map(r => new URL(r.url).pathname));
+            assert.ok(
+                cached.includes('/') && cached.some(k => k.startsWith('/assets/') && k.endsWith('.js')),
+                `page and bundles are cached (${cached.length})`
+            );
+            assert.ok(!cached.some(k => k.startsWith('/api') || k.startsWith('/ws')), 'nothing from the agent is cached');
+            await ctx.setOffline(true);
+            await p.reload();
+            // the app itself, not the browser's error page: it says it cannot reach the agent
+            await p.locator('[data-testid=agent-unreachable], [data-testid=agent-reconnecting], .splash').first().waitFor({ timeout: 20000 });
+            await p.screenshot({ path: shot('offline-launch') });
+            await ctx.setOffline(false);
+            await p.reload();
+            await p.locator('.pcard:not(.sk)').first().waitFor({ timeout: 20000 });
+            await ctx.close();
+        });
+
         // Safari's viewport on a foldable iPhone (WebKit's published figures) and on ordinary iPhones held sideways.
         await step('foldable and landscape: every pose below 900px has navigation, a usable list and a detail page clear of it', async () => {
             const ctx = await browser.newContext({ viewport: { width: 382, height: 580 }, hasTouch: true, isMobile: true });

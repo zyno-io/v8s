@@ -35,6 +35,10 @@ release notes when the tag has no annotation.
   Opening the cluster selector on a touch screen no longer raises the keyboard. YAML wraps long lines by default on a
   phone, and the edit toolbar fits one line.
 
+- The UI's bundles are now cached by the browser (they had no cache headers, so every launch downloaded them again), and
+  a small service worker lets the installed app open with no network: it then shows "can't reach the agent" with Retry
+  instead of the browser's error page. The worker never answers for the agent and keeps no cluster data.
+
 ### Fixed
 
 - Between 640 and 900 px wide (an open iPhone Duo or a small tablet in portrait, most iPhones on their side) there was no

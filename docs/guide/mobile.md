@@ -68,6 +68,12 @@ Held half open like a book, the detail page takes the right half and the list ke
 
 On a phone, v8s subscribes narrowly: a summary of problems (about 1 KB), a small window of rows (60 either side of the screen, fewer columns), and the object you have open. Updates arrive about once a second. With the Problems view open on a quiet cluster set it uses at most about 30 KB a minute, and nothing while the tab is hidden: after 30 seconds in the background it drops every subscription, and resuming costs one frame per view.
 
-## Not yet
+## Install it
 
-Installing v8s as an app (PWA), offline use, and push notifications are not part of v0.1.0. v8s only evaluates problems while a client is open, so there is nothing to push from.
+v8s installs from the browser like an app: in Safari, **Share → Add to Home Screen**; in Chrome, **Install app** in the menu. It then opens full screen from its own icon.
+
+After the first visit the app's own files are kept on the phone, so it opens at once, including with no signal. Without a connection it tells you it cannot reach the agent and offers **Retry**. No cluster data is kept on the phone: what you see always comes live from the server, and nothing is readable after you sign out.
+
+## Not planned
+
+Offline viewing of the last problems, and push notifications. v8s only evaluates problems while a client is open, so there is nothing to push from, and keeping cluster data on a phone would outlive your sign-in.
