@@ -589,7 +589,8 @@ h2 {
         width: auto;
         left: var(--nav-l);
         top: 0;
-        bottom: var(--nav-b);
+        /* with the soft keyboard up, ends at the keyboard: the shell's key row and prompt stay in view */
+        bottom: max(var(--nav-b), var(--kb, 0px));
     }
     /* kind and namespace stay on one line next to the Actions button */
     .meta > .small {

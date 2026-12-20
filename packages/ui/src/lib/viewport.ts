@@ -17,6 +17,22 @@ mqShort?.addEventListener('change', e => {
     isShort.value = e.matches;
 });
 
+// --kb: how much of the bottom of the window the soft keyboard covers. iOS does not resize the page for the keyboard, so
+// anything fixed to the bottom edge (the detail page, a docked shell) would end underneath it.
+const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+if (vv) {
+    let last = 0;
+    const sync = () => {
+        const cover = vv.scale > 1.01 ? 0 : Math.round(window.innerHeight - vv.height - vv.offsetTop);
+        const kb = cover > 80 ? cover : 0;
+        if (kb === last) return;
+        last = kb;
+        document.documentElement.style.setProperty('--kb', `${kb}px`);
+    };
+    vv.addEventListener('resize', sync);
+    vv.addEventListener('scroll', sync);
+}
+
 export const ROW_H_DESKTOP = 32;
 export const ROW_H_PHONE = 72;
 export const WINDOW_PAD_DESKTOP = 1000;

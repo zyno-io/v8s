@@ -133,7 +133,7 @@ function dragKey(e: KeyboardEvent) {
     /* clear of the touch navigation (0 on a desktop) */
     left: var(--nav-l, 0px);
     right: 0;
-    bottom: var(--nav-b, 0px);
+    bottom: max(var(--nav-b, 0px), var(--kb, 0px));
     z-index: 40;
     display: flex;
     flex-direction: column;

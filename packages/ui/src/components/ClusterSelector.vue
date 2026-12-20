@@ -68,7 +68,8 @@ watch(
         if (open) {
             filter.value = '';
             await nextTick();
-            searchEl.value?.focus();
+            // not on a touch screen: focus would raise the keyboard over the list before anything is typed
+            if (!matchMedia('(pointer: coarse)').matches) searchEl.value?.focus();
         } else {
             const sel = clusters.takeFocusTarget() === 'table' ? '.scroller' : '.cluster-btn';
             document.querySelector<HTMLElement>(sel)?.focus();
@@ -532,8 +533,11 @@ const suggestions = computed(() =>
 }
 @media (max-width: 639.98px) {
     .panel {
-        left: 8px;
+        left: calc(8px + var(--nav-l));
         top: 52px;
+        width: auto;
+        right: 8px;
+        max-height: calc(100dvh - 60px - var(--nav-b));
     }
 }
 /* a mouse-and-keyboard hint */

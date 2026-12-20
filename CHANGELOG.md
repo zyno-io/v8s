@@ -29,6 +29,11 @@ release notes when the tag has no annotation.
   (96 → 206 px on a folded Duo in landscape). Held half open like a book, the detail page takes the right half of the
   screen and the list keeps the left (Safari 27.1 with the Viewport Segments flag on; Chrome and Edge).
 
+- Phone: a detail page's **Actions** open as a sheet at the bottom with 48 px rows, instead of a small menu in the top
+  corner. The shell's extra keys (Esc, Tab, Ctrl, arrows) are one line that scrolls sideways, and with the on-screen
+  keyboard up the detail page and a docked node shell end at the keyboard, so the prompt and the keys stay in view.
+  Opening the cluster selector on a touch screen no longer raises the keyboard.
+
 ### Fixed
 
 - Between 640 and 900 px wide (an open iPhone Duo or a small tablet in portrait, most iPhones on their side) there was no
