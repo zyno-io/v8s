@@ -44,6 +44,7 @@ The server does the watching, so your phone's battery and data plan do not pay f
 - Below 900 px the sidebar is a bottom sheet behind a **Resources** button.
 - Below 640 px tables become fixed-height cards: name and status on the first line, cluster, namespace, and age under it, one key number on the right. Multi-select is long-press.
 - Touch targets are at least 44 px.
+- Filters stay out of the way: a list has its search, then one line with the namespace and node menus and the status chips (swipe it sideways), then the cards. The menus open as a bottom sheet. The log options are one line that scrolls sideways too.
 - Destructive actions use hold-to-confirm or type-the-name, never a single tap.
 
 ## Keeping data use small

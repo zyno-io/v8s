@@ -1077,6 +1077,9 @@ async function main() {
                 .first()
                 .evaluate(el => el.getBoundingClientRect().height);
             assert.equal(Math.round(h), 72, 'phone cards are 72px');
+            // The filter, then one line of menus and status chips that scrolls sideways, then the cards.
+            const podTop = (await p.locator('.pcard:not(.sk)').first().boundingBox())?.y ?? 999;
+            assert.ok(podTop <= 250, `the first pod card starts in the top 250px (${podTop})`);
             await p.screenshot({ path: shot('phone-pods') });
             // The More sheet lists the resource types (its nav must not collapse to nothing).
             await p.getByRole('navigation', { name: 'Main' }).getByText('More', { exact: true }).click();

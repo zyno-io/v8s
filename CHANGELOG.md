@@ -12,6 +12,13 @@ release notes when the tag has no annotation.
   order were not reachable on a phone before), and the family chips are a single row that scrolls sideways. Cards also
   show the **namespace** and the problem's **message**.
 
+- Resource lists on a phone: the namespace and node menus and the status chips share one line that scrolls sideways, so
+  Pods shows its first card about 100 px higher. The namespace and node menus open as a bottom sheet with rows a thumb
+  can hit. Cards leave out a value an object does not have (`suspended`, `managed by`) instead of showing a bare label.
+- Logs on a phone: the options (container, follow, timestamps, wrap, previous, tail, download, clear) are one line that
+  scrolls sideways above the search, and the log starts about 95 px higher.
+- Detail page on a touch screen: tabs and the close button are 44 px targets.
+
 ### Fixed
 
 - Problems on a phone: the "Some checks are unavailable in …" notices showed only their **Dismiss** button, with no

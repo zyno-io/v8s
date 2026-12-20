@@ -318,14 +318,23 @@ function star() {
                 />
                 <span class="kbd">/</span>
             </label>
-            <NamespaceMenu v-if="namespaced" />
-            <NodeMenu v-if="gvr === PODS_GVR" />
-            <label v-for="c in hasTone ? chips : []" :key="c.key" class="chip-wrap">
-                <input class="sr-only chip-input" type="checkbox" :checked="state.tones.includes(c.tone)" @change="table.toggleTone(gvr, c.tone)" />
-                <span class="chip" :class="{ on: state.tones.includes(c.tone) }">
-                    <span class="dot" :style="{ background: c.color }"></span>{{ c.label }} <b>{{ formatCount(counts[c.key]?.total.value ?? 0) }}</b>
-                </span>
-            </label>
+            <!-- No box of its own on a desktop (its children sit in the filter row); one sideways-scrolling line on a phone. -->
+            <div class="frow">
+                <NamespaceMenu v-if="namespaced" />
+                <NodeMenu v-if="gvr === PODS_GVR" />
+                <label v-for="c in hasTone ? chips : []" :key="c.key" class="chip-wrap">
+                    <input
+                        class="sr-only chip-input"
+                        type="checkbox"
+                        :checked="state.tones.includes(c.tone)"
+                        @change="table.toggleTone(gvr, c.tone)"
+                    />
+                    <span class="chip" :class="{ on: state.tones.includes(c.tone) }">
+                        <span class="dot" :style="{ background: c.color }"></span>{{ c.label }}
+                        <b>{{ formatCount(counts[c.key]?.total.value ?? 0) }}</b>
+                    </span>
+                </label>
+            </div>
             <div class="grow"></div>
             <span class="muted sortlabel">{{ sortLabel }}</span>
         </div>
@@ -430,6 +439,9 @@ h1 {
     display: inline-flex;
     position: relative;
 }
+.frow {
+    display: contents;
+}
 .sortlabel {
     font-size: 12px;
 }
@@ -511,10 +523,32 @@ h1 {
     .page {
         padding: 12px 12px 8px;
     }
+    .filters {
+        row-gap: 6px;
+    }
     .filter {
         width: 100%;
-        height: 40px;
     }
+    /* namespace and node menus, then the status chips: one line that scrolls sideways and bleeds to the screen edges */
+    .frow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+        width: calc(100% + 24px);
+        margin: 0 -12px;
+        padding: 0 12px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+    }
+    .frow::-webkit-scrollbar {
+        display: none;
+    }
+    .frow > * {
+        flex: none;
+    }
+    .filters > .grow,
     .sortlabel {
         display: none;
     }
@@ -523,6 +557,12 @@ h1 {
     }
     .chip {
         height: 32px;
+    }
+}
+@media (pointer: coarse) {
+    .starbtn {
+        min-width: 44px;
+        justify-content: center;
     }
 }
 </style>

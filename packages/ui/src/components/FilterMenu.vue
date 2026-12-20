@@ -150,4 +150,33 @@ ul {
     align-items: center;
     margin-top: 8px;
 }
+/* A phone gets a bottom sheet above the navigation bar: the button may sit in a row that scrolls sideways (which would clip
+   a popover hanging from it), and the options need rows a thumb can hit. */
+@media (max-width: 639.98px) {
+    .wrap {
+        position: static;
+    }
+    .backdrop {
+        background: rgba(12, 13, 16, 0.35);
+    }
+    .menu {
+        position: fixed;
+        left: 0 !important;
+        right: 0;
+        top: auto;
+        bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+        width: auto !important;
+        max-width: none;
+        padding: 12px;
+        border-radius: 14px 14px 0 0;
+    }
+    ul {
+        max-height: 46vh;
+    }
+    .opt {
+        height: 44px;
+        font-size: 15px;
+        gap: 12px;
+    }
+}
 </style>

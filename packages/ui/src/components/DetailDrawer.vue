@@ -564,6 +564,25 @@ h2 {
     flex: 1 1 0;
     min-height: 0;
 }
+@media (pointer: coarse) {
+    .tabs {
+        scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar {
+        display: none;
+    }
+    .tab {
+        min-height: 44px;
+        padding: 0 12px;
+        display: inline-flex;
+        align-items: center;
+        flex: none;
+    }
+    [data-testid='drawer-close'] {
+        min-width: 44px;
+        justify-content: center;
+    }
+}
 @media (max-width: 899.98px) {
     .drawer {
         width: 100vw;

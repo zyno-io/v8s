@@ -218,42 +218,57 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
 <template>
     <div class="logs" data-testid="logs-pane">
         <div class="bar" role="toolbar" aria-label="Log controls">
-            <label v-if="isPod && containers.length" class="sel">
-                <span class="sr-only">Container</span>
-                <SmartSelect
-                    v-model="container"
-                    :options="containerOptions"
-                    size="sm"
-                    max-width="200px"
-                    aria-label="Container"
-                    data-testid="logs-container"
-                />
-            </label>
-            <span v-else-if="!isPod" class="muted all">All pods and containers, merged</span>
+            <!-- No box of its own on a desktop; on a phone the options are one line that scrolls sideways, above the search. -->
+            <div class="strip">
+                <label v-if="isPod && containers.length" class="sel">
+                    <span class="sr-only">Container</span>
+                    <SmartSelect
+                        v-model="container"
+                        :options="containerOptions"
+                        size="sm"
+                        max-width="200px"
+                        aria-label="Container"
+                        data-testid="logs-container"
+                    />
+                </label>
+                <span v-else-if="!isPod" class="muted all">All pods and containers, merged</span>
 
-            <div class="group" role="group" aria-label="Display options">
-                <button type="button" class="btn sm tog" :aria-pressed="follow" data-testid="logs-follow" @click="follow = !follow">Follow</button>
-                <button type="button" class="btn sm tog" :aria-pressed="timestamps" @click="timestamps = !timestamps">Timestamps</button>
-                <button type="button" class="btn sm tog" :aria-pressed="wrap" title="Wrap shows at most two lines per entry" @click="wrap = !wrap">
-                    Wrap
-                </button>
-                <button
-                    v-if="isPod"
-                    type="button"
-                    class="btn sm tog"
-                    :aria-pressed="previous"
-                    :disabled="!canPrevious"
-                    title="Logs of the previous container instance"
-                    @click="previous = !previous"
-                >
-                    Previous
-                </button>
+                <div class="group" role="group" aria-label="Display options">
+                    <button type="button" class="btn sm tog" :aria-pressed="follow" data-testid="logs-follow" @click="follow = !follow">
+                        Follow
+                    </button>
+                    <button type="button" class="btn sm tog" :aria-pressed="timestamps" @click="timestamps = !timestamps">Timestamps</button>
+                    <button
+                        type="button"
+                        class="btn sm tog"
+                        :aria-pressed="wrap"
+                        title="Wrap shows at most two lines per entry"
+                        @click="wrap = !wrap"
+                    >
+                        Wrap
+                    </button>
+                    <button
+                        v-if="isPod"
+                        type="button"
+                        class="btn sm tog"
+                        :aria-pressed="previous"
+                        :disabled="!canPrevious"
+                        title="Logs of the previous container instance"
+                        @click="previous = !previous"
+                    >
+                        Previous
+                    </button>
+                </div>
+
+                <label class="sel">
+                    <span class="sr-only">Tail lines</span>
+                    <SmartSelect v-model="tail" :options="TAIL_CHOICES" size="sm" aria-label="Tail lines" />
+                </label>
+                <div v-if="isPhone" class="group" role="group" aria-label="Log actions">
+                    <button type="button" class="btn sm" data-testid="logs-download" @click="download">Download</button>
+                    <button type="button" class="btn sm" :disabled="!handle" @click="clear">Clear</button>
+                </div>
             </div>
-
-            <label class="sel">
-                <span class="sr-only">Tail lines</span>
-                <SmartSelect v-model="tail" :options="TAIL_CHOICES" size="sm" aria-label="Tail lines" />
-            </label>
 
             <div class="group find-group" role="group" aria-label="Search logs">
                 <div class="field find">
@@ -283,7 +298,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
                 </button>
             </div>
 
-            <div class="group end" role="group" aria-label="Log actions">
+            <div v-if="!isPhone" class="group end" role="group" aria-label="Log actions">
                 <button type="button" class="btn sm" data-testid="logs-download" @click="download">Download</button>
                 <button type="button" class="btn sm" :disabled="!handle" @click="clear">Clear</button>
             </div>
@@ -335,6 +350,9 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
 }
 .bar {
     flex-wrap: wrap;
+}
+.strip {
+    display: contents;
 }
 .find-group {
     flex: 1 1 220px;
@@ -390,12 +408,30 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     .logs {
         height: calc(100dvh - 190px);
     }
-    .find-group {
-        order: 10;
-        flex: 1 1 100%;
+    .bar {
+        flex-direction: column;
+        align-items: stretch;
+        flex-wrap: nowrap;
     }
-    .end {
-        margin-left: 0;
+    .strip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+    }
+    .strip::-webkit-scrollbar {
+        display: none;
+    }
+    .strip > * {
+        flex: none;
+    }
+    .find-group {
+        flex: none;
+    }
+    .find {
+        min-width: 0;
     }
 }
 </style>
