@@ -161,17 +161,17 @@ ul {
     }
     .menu {
         position: fixed;
-        left: 0 !important;
+        left: var(--nav-l) !important;
         right: 0;
         top: auto;
-        bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+        bottom: var(--nav-b);
         width: auto !important;
         max-width: none;
         padding: 12px;
         border-radius: 14px 14px 0 0;
     }
     ul {
-        max-height: 46vh;
+        max-height: min(46vh, calc(100dvh - 190px));
     }
     .opt {
         height: 44px;

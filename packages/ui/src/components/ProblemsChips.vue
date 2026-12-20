@@ -259,11 +259,11 @@ input:focus-visible + .track {
 }
 @media (max-width: 639.98px) {
     .pop {
-        left: 12px !important;
+        left: calc(12px + var(--nav-l)) !important;
         right: 12px;
         top: auto !important;
         /* above the bottom navigation */
-        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(12px + var(--nav-b));
         width: auto;
         max-height: 60vh;
     }

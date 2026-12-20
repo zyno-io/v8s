@@ -8,6 +8,15 @@ mq?.addEventListener('change', e => {
     isPhone.value = e.matches;
 });
 
+const mqShort = typeof matchMedia === 'function' ? matchMedia('(max-width: 899.98px) and (max-height: 480px) and (orientation: landscape)') : null;
+
+/** True on a short, wide touch layout (a phone on its side, a folded foldable in landscape): the navigation is a rail on the
+ *  left (BottomNav) and pages drop their title line. Same query as the rail's CSS. */
+export const isShort = shallowRef(mqShort?.matches ?? false);
+mqShort?.addEventListener('change', e => {
+    isShort.value = e.matches;
+});
+
 export const ROW_H_DESKTOP = 32;
 export const ROW_H_PHONE = 72;
 export const WINDOW_PAD_DESKTOP = 1000;

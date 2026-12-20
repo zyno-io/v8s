@@ -338,7 +338,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     flex-direction: column;
     gap: 8px;
     /* The viewer is size-contained, so the pane needs a definite height; a parent can override it. */
-    height: calc(100dvh - 230px);
+    height: calc(100dvh - 230px - var(--nav-b));
     min-height: 320px;
 }
 /* Groups don't wrap internally, so the toolbar wraps whole groups and never strands one button. */
@@ -406,7 +406,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
 }
 @media (max-width: 639.98px) {
     .logs {
-        height: calc(100dvh - 190px);
+        height: calc(100dvh - 190px - var(--nav-b));
     }
     .bar {
         flex-direction: column;
@@ -432,6 +432,16 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     }
     .find {
         min-width: 0;
+    }
+}
+/* Short and wide (a phone on its side): the detail header is one line there, and 320px would not fit at all. */
+@media (max-width: 899.98px) and (max-height: 480px) and (orientation: landscape) {
+    .logs {
+        height: calc(100dvh - 118px);
+        min-height: 180px;
+    }
+    .status:empty {
+        display: none;
     }
 }
 </style>

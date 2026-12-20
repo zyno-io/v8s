@@ -20,7 +20,7 @@ import { useResourceView } from '@/lib/resource-view.ts';
 import { PODS_GVR } from '@/lib/route.ts';
 import { keyAction } from '@/lib/row-keys.ts';
 import { decorFor } from '@/lib/table-decor.ts';
-import { isPhone, usePageVisible } from '@/lib/viewport.ts';
+import { isPhone, isShort as compact, usePageVisible } from '@/lib/viewport.ts';
 import { useVpaIndex, vpaWantKey } from '@/lib/vpa-status.ts';
 import { useClustersStore } from '@/stores/clusters.ts';
 import { useSettingsStore } from '@/stores/settings.ts';
@@ -242,7 +242,8 @@ function star() {
 
 <template>
     <main class="page">
-        <div class="head">
+        <!-- Short and wide (a phone on its side): no title line; the filter's placeholder names the type. -->
+        <div v-if="!compact" class="head">
             <h1>{{ title }}</h1>
             <button
                 class="btn ghost sm starbtn"
@@ -311,7 +312,7 @@ function star() {
                     id="pods-filter"
                     v-model="state.text"
                     type="search"
-                    :placeholder="kind?.ips ? 'Filter by name or IP' : 'Filter by name'"
+                    :placeholder="`Filter ${compact ? title.toLowerCase() + ' ' : ''}by name${kind?.ips ? ' or IP' : ''}`"
                     :aria-label="`Filter ${title.toLowerCase()}`"
                     autocomplete="off"
                     spellcheck="false"

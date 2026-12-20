@@ -23,8 +23,19 @@ release notes when the tag has no annotation.
   are one line that scrolls sideways, and so are the severity totals. The first image is about 140 px higher.
 - Diffs on a phone (Helm revisions, YAML review) are one column: an unchanged line once, a changed line as old then new.
 
+- Foldable phones and phones held sideways: when the screen is short and wide (a folded iPhone Duo in landscape, any
+  iPhone on its side) the navigation is a rail down the left edge instead of a bar taking a sixth of the height, Problems
+  and resource lists drop their title line, and the detail page's header is one line. The list gets about twice the room
+  (96 → 206 px on a folded Duo in landscape). Held half open like a book, the detail page takes the right half of the
+  screen and the list keeps the left (Safari 27.1 with the Viewport Segments flag on; Chrome and Edge).
+
 ### Fixed
 
+- Between 640 and 900 px wide (an open iPhone Duo or a small tablet in portrait, most iPhones on their side) there was no
+  navigation at all: the sidebar is hidden below 900 px and the bottom bar only appeared below 640 px. The bottom bar
+  now covers everything below 900 px, and Problems keeps its grouping and order controls there.
+- Phone: the bottom bar covered the last 56 px of an open detail page (the end of the YAML, the last log lines). The
+  page now ends at the bar, as does a docked node shell.
 - Helm release page: the header, tabs and content were centered and only as wide as their content, and on a phone the
   History table made the whole page wider than the screen. They fill the panel now, and the table scrolls in its own
   box. On a phone the release name is no longer shown twice.

@@ -148,7 +148,8 @@ const on = (prefix: string) => route.path === prefix || route.path.startsWith(pr
 .bn-wrap {
     display: none;
 }
-@media (max-width: 639.98px) {
+/* Below 900px the sidebar is hidden, so this is the navigation there too (a tablet in portrait, an open foldable). */
+@media (max-width: 899.98px) {
     .bn-wrap {
         display: block;
         flex: none;
@@ -198,15 +199,15 @@ const on = (prefix: string) => route.path === prefix || route.path.startsWith(pr
 /* Stops above the bar: a tap on another tab switches to it instead of only closing the sheet. */
 .scrim {
     position: fixed;
-    inset: 0 0 calc(56px + env(safe-area-inset-bottom, 0px));
+    inset: 0 0 var(--nav-b) var(--nav-l);
     z-index: 27;
     background: rgba(12, 13, 16, 0.35);
 }
 .sheet {
     position: fixed;
-    left: 0;
+    left: var(--nav-l);
     right: 0;
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    bottom: var(--nav-b);
     z-index: 28;
     max-height: 75vh;
     overflow: auto;
@@ -256,5 +257,37 @@ h2 {
 .sheet :deep(.nav) {
     min-height: 40px;
     font-size: 15px;
+}
+/* Short and wide: a rail down the left edge, under the top bar, so the bar does not take a sixth of the height. */
+@media (max-width: 899.98px) and (max-height: 480px) and (orientation: landscape) {
+    .bn-wrap {
+        position: fixed;
+        left: 0;
+        top: 46px;
+        bottom: 0;
+        width: var(--nav-l);
+        z-index: 26;
+    }
+    .bn {
+        grid-template-columns: none;
+        grid-template-rows: repeat(5, 1fr);
+        height: 100%;
+        padding: 0 0 0 env(safe-area-inset-left, 0px);
+        border-top: 0;
+        border-right: 1px solid var(--border);
+    }
+    .bi {
+        min-height: 0;
+        font-size: 10px;
+    }
+    .badge {
+        top: 2px;
+        left: auto;
+        right: 3px;
+    }
+    .sheet {
+        max-height: calc(100dvh - 58px);
+        border-radius: 14px 14px 0 0;
+    }
 }
 </style>

@@ -196,6 +196,8 @@ onBeforeUnmount(() => uninstall?.());
     flex: 1 1 0;
     display: flex;
     min-height: 0;
+    /* the navigation rail of a short, wide touch screen (BottomNav) */
+    padding-left: var(--nav-l);
 }
 .content {
     flex-grow: 1;

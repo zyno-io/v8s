@@ -1102,6 +1102,80 @@ async function main() {
             await ctx.close();
         });
 
+        // Safari's viewport on a foldable iPhone (WebKit's published figures) and on ordinary iPhones held sideways.
+        await step('foldable and landscape: every pose below 900px has navigation, a usable list and a detail page clear of it', async () => {
+            const ctx = await browser.newContext({ viewport: { width: 382, height: 580 }, hasTouch: true, isMobile: true });
+            const p = await ctx.newPage();
+            const perr: string[] = [];
+            p.on('pageerror', e => perr.push(e.message));
+            await p.goto(stack.url);
+            await connectIfAsked(p);
+            await p.waitForURL(/\/problems/);
+            const nav = p.getByRole('navigation', { name: 'Main' });
+            const poses: [string, number, number, 'bar' | 'rail' | 'sidebar'][] = [
+                ['outer portrait', 382, 580, 'bar'],
+                ['outer landscape', 594, 368, 'rail'],
+                ['inner portrait', 669, 867, 'bar'],
+                ['inner landscape', 951, 585, 'sidebar'],
+                ['two windows', 385, 571, 'bar'],
+                ['iPhone landscape', 852, 393, 'rail']
+            ];
+            for (const [name, w, h, kind] of poses) {
+                await p.setViewportSize({ width: w, height: h });
+                for (const path of ['/problems', '/pods']) {
+                    await p.goto(`http://127.0.0.1:${stack.previewPort}${path}`);
+                    await p.locator('.pcard:not(.sk), .scroller .row:not(.sk)').first().waitFor({ timeout: 20000 });
+                    const m = await p.evaluate(() => {
+                        const r = document.querySelector('.table-card')!.getBoundingClientRect();
+                        return { sx: document.documentElement.scrollWidth > innerWidth, top: r.top, bottom: r.bottom, h: r.height };
+                    });
+                    assert.equal(m.sx, false, `${name} ${path}: no sideways page scroll`);
+                    assert.ok(m.h >= 190, `${name} ${path}: the list has room (${Math.round(m.h)}px of ${h})`);
+                    if (kind === 'sidebar') {
+                        assert.equal(await nav.isVisible(), false, `${name}: the sidebar is the navigation`);
+                        continue;
+                    }
+                    const nb = (await nav.boundingBox())!;
+                    for (const n of ['Problems', 'Clusters', 'Search', 'Starred', 'More'])
+                        assert.ok(await nav.getByText(n, { exact: true }).isVisible(), `${name}: ${n} is reachable`);
+                    if (kind === 'bar') assert.ok(nb.width === w && m.bottom <= nb.y + 1, `${name} ${path}: the bar is under the list`);
+                    else
+                        assert.ok(
+                            nb.x === 0 && nb.width <= 60 && nb.height > h - 60,
+                            `${name} ${path}: the navigation is a rail on the left (${JSON.stringify(nb)})`
+                        );
+                }
+                await p.locator('.pcard:not(.sk), .scroller .row:not(.sk)').first().click();
+                const d = (await p.getByTestId('drawer').boundingBox())!;
+                if (kind !== 'sidebar') {
+                    const nb = (await nav.boundingBox())!;
+                    if (kind === 'bar') assert.ok(d.y + d.height <= nb.y + 1 && d.width === w, `${name}: the detail page ends at the bar`);
+                    else assert.ok(d.x >= nb.x + nb.width - 1 && d.y + d.height === h, `${name}: the detail page starts at the rail`);
+                }
+                await p.screenshot({ path: shot(`pose-${name.replace(/ /g, '-')}`) });
+                // folding or turning the phone keeps the page that is open
+                assert.match(p.url(), /[?&]n=/, `${name}: the detail page is in the URL`);
+                await p.getByTestId('drawer-close').click();
+            }
+            // fold and unfold with a detail page open
+            await p.setViewportSize({ width: 382, height: 580 });
+            await p.locator('.pcard:not(.sk)').first().click();
+            await p.getByTestId('drawer').getByRole('tab', { name: 'Logs' }).click();
+            await p.locator('.lrow').first().waitFor({ timeout: 20000 });
+            for (const [w, h] of [
+                [669, 867],
+                [951, 585],
+                [382, 580],
+                [594, 368]
+            ] as const) {
+                await p.setViewportSize({ width: w, height: h });
+                await p.locator('.lrow').first().waitFor();
+                assert.ok(await p.getByTestId('logs-pane').isVisible(), `logs stay open at ${w}x${h}`);
+            }
+            assert.deepEqual(perr, [], 'no page errors across the poses');
+            await ctx.close();
+        });
+
         await step('phone: the pod card shows cpu and memory; the node menu fits the screen', async () => {
             const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
             const p = await ctx.newPage();

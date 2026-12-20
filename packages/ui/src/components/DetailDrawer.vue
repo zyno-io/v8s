@@ -584,9 +584,12 @@ h2 {
     }
 }
 @media (max-width: 899.98px) {
+    /* full screen, but clear of the navigation bar (or rail), which used to cover the page's last 56px */
     .drawer {
-        width: 100vw;
+        width: auto;
+        left: var(--nav-l);
         top: 0;
+        bottom: var(--nav-b);
     }
     /* kind and namespace stay on one line next to the Actions button */
     .meta > .small {
@@ -599,6 +602,37 @@ h2 {
         flex: none;
     }
     .grip {
+        display: none;
+    }
+}
+/* A foldable held half open like a book: the list keeps the left half, the detail page takes the right one. */
+@media (min-width: 900px) and (horizontal-viewport-segments: 2) {
+    .drawer {
+        left: env(viewport-segment-left 1 0, 50%);
+        width: auto;
+        max-width: none;
+    }
+    .grip {
+        display: none;
+    }
+}
+/* Short and wide: one header line (name, status, Actions, close); cluster and kind are in the Overview. */
+@media (max-width: 899.98px) and (max-height: 480px) and (orientation: landscape) {
+    header {
+        flex-direction: row-reverse;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px 2px;
+    }
+    .title {
+        flex: 1 1 0;
+    }
+    .meta {
+        flex: none;
+    }
+    .meta > .tag,
+    .meta > .small,
+    .meta > .grow {
         display: none;
     }
 }

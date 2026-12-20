@@ -14,7 +14,7 @@ import { formatCount } from '@/lib/format.ts';
 import { errorText } from '@/lib/mutations.ts';
 import { useProblemsView } from '@/lib/problems-view.ts';
 import { AGGREGATE_CAP, classPatch, familyChips, SEVERITY_FILTERS } from '@/lib/problems.ts';
-import { isPhone } from '@/lib/viewport.ts';
+import { isPhone, isShort } from '@/lib/viewport.ts';
 import { useClustersStore } from '@/stores/clusters.ts';
 import { useProblemsStore } from '@/stores/problems.ts';
 import { useSettingsStore } from '@/stores/settings.ts';
@@ -33,13 +33,17 @@ onBeforeUnmount(() => {
     if (table.currentGvr === ProblemsGVR) table.currentGvr = '';
 });
 
+/** Short and wide (a phone on its side): no title line, and the phone's controls even where the table still fits. */
+const compact = isShort;
+/** The phone's head: short severity labels, and one View options button in place of the row of controls. */
+const touch = computed(() => isPhone.value || isShort.value);
 const chips = computed(() => familyChips(view.classes.value?.classes ?? [], clusters.activeIds, store.showAcked));
 const summary = computed(() => {
     const n = clusters.activeIds.length;
     const t = view.totals.value;
-    const scope = isPhone.value ? '' : ` in ${n} cluster${n === 1 ? '' : 's'}`;
+    const scope = touch.value ? '' : ` in ${n} cluster${n === 1 ? '' : 's'}`;
     // On a phone the count shares a line with the title and the severity control; the acknowledged count is in the options sheet.
-    const hidden = t.acked && !store.showAcked && !isPhone.value ? ` · ${formatCount(t.acked)} acknowledged hidden` : '';
+    const hidden = t.acked && !store.showAcked && !touch.value ? ` · ${formatCount(t.acked)} acknowledged hidden` : '';
     return `${formatCount(t.shown)}${scope}${hidden}`;
 });
 
@@ -47,7 +51,7 @@ const summary = computed(() => {
 // into one line that dismisses them all.
 const notices = computed(() => {
     const u = view.unavailable.value;
-    if (!isPhone.value || u.length < 2) return u;
+    if (!touch.value || u.length < 2) return u;
     return [
         { cluster: '', keys: u.flatMap(x => x.keys), text: `Some checks are unavailable in ${u.length} clusters (no permission to list their kinds)` }
     ];
@@ -68,7 +72,7 @@ watch(optionsOpen, async o => {
     await nextTick();
     optionsEl.value?.querySelector<HTMLElement>('button')?.focus();
 });
-watch(isPhone, p => !p && (optionsOpen.value = false));
+watch(touch, p => !p && (optionsOpen.value = false));
 
 async function setClass(cls: string, on: boolean) {
     try {
@@ -125,11 +129,11 @@ const grouping = computed<string>({
 
 <template>
     <main class="page">
-        <div class="head">
+        <div class="head" :class="{ compact }">
             <h1>Problems</h1>
             <span class="muted summary" aria-live="polite" data-testid="problems-summary">{{ summary }}</span>
             <div class="grow"></div>
-            <div class="seg" role="group" aria-label="Severity">
+            <div v-if="!compact" class="seg" role="group" aria-label="Severity">
                 <button
                     v-for="s in SEVERITY_FILTERS"
                     :key="s.id"
@@ -139,10 +143,10 @@ const grouping = computed<string>({
                     :data-testid="`sev-${s.id}`"
                     @click="store.severity = s.id"
                 >
-                    {{ isPhone ? (s.short ?? s.label) : s.label }}
+                    {{ touch ? (s.short ?? s.label) : s.label }}
                 </button>
             </div>
-            <template v-if="!isPhone">
+            <template v-if="!touch">
                 <ProblemsPresets :classes="view.classes.value?.classes ?? []" @changed="view.reloadClasses()" />
                 <label class="sel opt">
                     <span class="sr-only">Group by</span>
@@ -155,6 +159,20 @@ const grouping = computed<string>({
             </template>
         </div>
         <div class="filters">
+            <!-- Short and wide (a phone on its side): no title line; severity sits in front of the search. -->
+            <div v-if="compact" class="seg" role="group" aria-label="Severity">
+                <button
+                    v-for="s in SEVERITY_FILTERS"
+                    :key="s.id"
+                    type="button"
+                    :class="{ on: store.severity === s.id }"
+                    :aria-pressed="store.severity === s.id"
+                    :data-testid="`sev-${s.id}`"
+                    @click="store.severity = s.id"
+                >
+                    {{ touch ? (s.short ?? s.label) : s.label }}
+                </button>
+            </div>
             <label class="field filter">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                     <circle cx="7" cy="7" r="4.5" />
@@ -172,7 +190,7 @@ const grouping = computed<string>({
                 <span class="kbd">/</span>
             </label>
             <button
-                v-if="isPhone"
+                v-if="touch"
                 ref="optionsBtn"
                 class="btn obtn"
                 type="button"
@@ -216,7 +234,7 @@ const grouping = computed<string>({
         <div class="card table-card">
             <ProblemsList :view="view" />
         </div>
-        <template v-if="isPhone && optionsOpen">
+        <template v-if="touch && optionsOpen">
             <div class="scrim" @click="closeOptions"></div>
             <div
                 ref="optionsEl"
@@ -346,8 +364,84 @@ h1 {
     background: var(--s3);
     color: var(--text);
 }
-@media (max-width: 899.98px) {
-    .opt {
+@media (pointer: coarse) {
+    .seg button {
+        min-height: 44px;
+    }
+}
+/* The touch head (a phone, or any short and wide screen): View options and its sheet. */
+.head.compact {
+    display: none;
+}
+.obtn {
+    position: relative;
+    flex: none;
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+}
+.odot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--accent);
+}
+.scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    background: rgba(12, 13, 16, 0.35);
+}
+.osheet {
+    position: fixed;
+    left: var(--nav-l);
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    max-height: 80vh;
+    overflow: auto;
+    padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-radius: 14px 14px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.osheet h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+}
+.orow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    font-size: 14px;
+}
+@media (max-width: 899.98px) and (max-height: 480px) and (orientation: landscape) {
+    .page {
+        gap: 8px;
+        padding-top: 10px;
+    }
+    .seg {
+        flex: none;
+    }
+    .filter {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+    }
+    .chips {
+        flex: none;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar {
         display: none;
     }
 }
@@ -385,22 +479,6 @@ h1 {
         width: auto;
         min-width: 0;
     }
-    .obtn {
-        position: relative;
-        flex: none;
-        width: 44px;
-        padding: 0;
-        justify-content: center;
-    }
-    .odot {
-        position: absolute;
-        top: 7px;
-        right: 7px;
-        width: 8px;
-        height: 8px;
-        border-radius: 4px;
-        background: var(--accent);
-    }
     .chips {
         flex: none;
         flex-wrap: nowrap;
@@ -420,39 +498,6 @@ h1 {
         align-items: center;
         padding: 4px 4px 4px 12px;
         font-size: 12px;
-    }
-    .scrim {
-        position: fixed;
-        inset: 0;
-        z-index: 29;
-        background: rgba(12, 13, 16, 0.35);
-    }
-    .osheet {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 30;
-        max-height: 80vh;
-        overflow: auto;
-        padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px));
-        border-radius: 14px 14px 0 0;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    }
-    .osheet h2 {
-        margin: 0;
-        font-size: 15px;
-        font-weight: 650;
-    }
-    .orow {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        min-height: 44px;
-        font-size: 14px;
     }
     .table-card {
         border-radius: 0;
