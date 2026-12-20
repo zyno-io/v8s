@@ -16,7 +16,7 @@ import {
     ROW_H_FLOW_PHONE,
     verdictTone
 } from '@/lib/flows.ts';
-import { FollowTracker } from '@/lib/follow.ts';
+import { type FollowChange, FollowTracker } from '@/lib/follow.ts';
 import { dropCompensation, followItems, newLinesSince, viewRange } from '@/lib/logs.ts';
 import { isPhone } from '@/lib/viewport.ts';
 
@@ -99,7 +99,7 @@ function setTop(top: number) {
     const el = scroller.value;
     if (el) ft.setTop(el, top);
 }
-function apply(c: 'pause' | 'resume' | null) {
+function apply(c: FollowChange) {
     if (c === 'pause') emit('update:follow', false);
     else if (c === 'resume') resume();
 }

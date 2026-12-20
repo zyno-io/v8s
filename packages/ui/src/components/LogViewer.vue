@@ -4,7 +4,7 @@ import type { LogLineView, LogStreamHandle } from '@v8s/client';
 import { useVirtualizer } from '@tanstack/vue-virtual';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-import { FollowTracker } from '@/lib/follow.ts';
+import { type FollowChange, FollowTracker } from '@/lib/follow.ts';
 import {
     centerScrollTop,
     formatNewLines,
@@ -125,7 +125,7 @@ function setTop(top: number) {
     if (el) ft.setTop(el, top);
 }
 
-function apply(c: 'pause' | 'resume' | null) {
+function apply(c: FollowChange) {
     if (c === 'pause') emit('update:follow', false);
     else if (c === 'resume') resume();
 }
