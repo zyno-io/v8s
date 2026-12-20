@@ -108,6 +108,7 @@ function onScroll() {
     if (!el) return;
     const c = ft.onScroll(el, props.follow, rowH.value);
     if (c === 'pause') emit('update:follow', false);
+    else if (c === 'hold') pin = true;
     else if (c === 'resume') {
         emit('update:follow', true);
         pin = true;
@@ -148,8 +149,10 @@ const pausedAt = ref(props.handle.total.value);
 watch(
     () => props.follow,
     f => {
-        if (f) pin = true;
-        else pausedAt.value = props.handle.total.value;
+        if (f) {
+            pin = true;
+            ft.resumed();
+        } else pausedAt.value = props.handle.total.value;
         schedule(true);
     },
     { flush: 'post' }

@@ -6,10 +6,16 @@ export interface ScrollBox {
     readonly clientHeight: number;
     readonly scrollHeight: number;
 }
-export type FollowChange = 'pause' | 'resume' | null;
+/** 'hold': a scroll that is not the user's moved a following view off the bottom; pin it again, do not pause. */
+export type FollowChange = 'pause' | 'resume' | 'hold' | null;
 
 /** A scroll event within this long of our own write, landing where we wrote, is ours. */
 const MINE_MS = 150;
+/**
+ * After the user resumes following, a scroll they started just before (the browser's animated ArrowUp / PageUp, touch momentum) is
+ * still running and keeps writing scrollTop over our pin. For this long those writes are overridden instead of read as a new pause.
+ */
+const RESUME_GRACE_MS = 400;
 
 /**
  * Follow-the-tail state for a streaming scroller (logs, flows): tells programmatic scrolls from the user's, and decides when the
@@ -20,6 +26,7 @@ export class FollowTracker {
     private expect = -1;
     private expectAt = 0;
     private paintedH = 0;
+    private resumedAt = -Infinity;
 
     constructor(private readonly now: () => number = () => performance.now()) {}
 
@@ -29,6 +36,11 @@ export class FollowTracker {
         this.expect = el.scrollTop;
         this.expectAt = this.now();
         this.lastTop = this.expect;
+    }
+
+    /** The user asked to follow again (End, the Follow button, scrolling to the bottom). */
+    resumed(): void {
+        this.resumedAt = this.now();
     }
 
     /** Once per frame: the content height the user last saw. */
@@ -51,15 +63,22 @@ export class FollowTracker {
         let change: FollowChange = null;
         if (!mine) {
             if (follow) {
-                if (shouldPauseFollow(this.lastTop, top, el.clientHeight, el.scrollHeight)) change = 'pause';
+                if (shouldPauseFollow(this.lastTop, top, el.clientHeight, el.scrollHeight))
+                    change = this.now() - this.resumedAt < RESUME_GRACE_MS ? 'hold' : 'pause';
             } else if (top > this.lastTop && this.atBottom(el, rowH)) change = 'resume';
         }
         this.lastTop = top;
         return change;
     }
 
+    /** A wheel or key that pauses is the user again: it ends the grace. */
+    private userPause(): FollowChange {
+        this.resumedAt = -Infinity;
+        return 'pause';
+    }
+
     onWheel(el: ScrollBox, dx: number, dy: number, follow: boolean, rowH: number): FollowChange {
-        if (follow) return dy < 0 && Math.abs(dy) > Math.abs(dx) && el.scrollTop > 0 ? 'pause' : null;
+        if (follow) return dy < 0 && Math.abs(dy) > Math.abs(dx) && el.scrollTop > 0 ? this.userPause() : null;
         // No scroll event fires once already at the maximum, so the wheel has to resume.
         return dy > 0 && this.atBottom(el, rowH) ? 'resume' : null;
     }
@@ -68,7 +87,7 @@ export class FollowTracker {
         if (key === 'End') return 'resume';
         if (follow) {
             const up = key === 'ArrowUp' || key === 'PageUp' || key === 'Home' || (key === ' ' && shift);
-            return up && el.scrollTop > 0 ? 'pause' : null;
+            return up && el.scrollTop > 0 ? this.userPause() : null;
         }
         const down = key === 'ArrowDown' || key === 'PageDown' || (key === ' ' && !shift);
         return down && this.atBottom(el, rowH) ? 'resume' : null;
@@ -79,5 +98,6 @@ export class FollowTracker {
         this.expect = -1;
         this.expectAt = 0;
         this.paintedH = 0;
+        this.resumedAt = -Infinity;
     }
 }
