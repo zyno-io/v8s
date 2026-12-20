@@ -12,8 +12,8 @@ import { editRequest } from '@/lib/drawer.ts';
 import { callMutating, errorText, isCancelled, newWriteDecision, runAs } from '@/lib/mutations.ts';
 import { GITOPS_LABEL } from '@/lib/overview.ts';
 import { PRETTY_MAX, prettyKind, prettyYaml } from '@/lib/pretty-yaml.ts';
-import { isPhone } from '@/lib/viewport.ts';
 import { KEY_YAML_PRETTY, KEY_YAML_SECRET_DECODED, KEY_YAML_WRAP, readFlag, readFlagDefaultOn, writeFlag } from '@/lib/remember.ts';
+import { isPhone } from '@/lib/viewport.ts';
 import { useUiStore } from '@/stores/ui.ts';
 
 // CodeMirror and the diff view are lazy chunks: nothing here loads until the YAML tab is opened.
