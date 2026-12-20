@@ -164,7 +164,7 @@ const suggestions = computed(() =>
             <div class="head">
                 <div class="hl">
                     <span class="lbl">Groups</span>
-                    <span class="muted small">click selects a group, shift-click adds it</span>
+                    <span class="muted small khint">click selects a group, shift-click adds it</span>
                     <div class="grow"></div>
                     <button v-if="groups.length" class="btn ghost sm" type="button" :aria-pressed="managing" @click="managing = !managing">
                         {{ managing ? 'Done' : 'Manage' }}
@@ -534,6 +534,12 @@ const suggestions = computed(() =>
     .panel {
         left: 8px;
         top: 52px;
+    }
+}
+/* a mouse-and-keyboard hint */
+@media (pointer: coarse) {
+    .khint {
+        display: none;
     }
 }
 </style>

@@ -955,11 +955,12 @@ defineExpose({ scroller });
                             <span v-if="it.rollup" class="tag info">{{ it.r.count }}</span>
                             <span v-if="it.aggN > 1 && it.kind === 'row'" class="tag release">{{ it.aggN }} clusters</span>
                         </div>
-                        <div class="c ptitle">{{ it.r.title }}</div>
+                        <div class="c ptitle">{{ it.r.title }}<span v-if="it.r.message" class="pmsg">&nbsp;{{ it.r.message }}</span></div>
                         <div class="sub">
                             <span class="dot" :style="{ background: clusterColor(it.r.cluster) }"></span>{{ nameOf(it.r.cluster)
-                            }}<ProtectedMark :cluster="it.r.cluster" /><span>·</span>{{ it.age }}<span>·</span
-                            ><span class="mono cls">{{ it.r.class }}</span>
+                            }}<ProtectedMark :cluster="it.r.cluster" /><template v-if="it.r.namespace"
+                                ><span>·</span><span class="c pns">{{ it.r.namespace }}</span></template
+                            ><span>·</span>{{ it.age }}<span>·</span><span class="mono cls">{{ it.r.class }}</span>
                         </div>
                     </div>
                     <div v-else class="pc-main"><i style="width: 70%"></i><i style="width: 45%"></i><i style="width: 55%"></i></div>
@@ -1240,8 +1241,15 @@ defineExpose({ scroller });
     color: var(--text2);
     font-size: 12px;
 }
+.pmsg {
+    color: var(--text3);
+}
 .pcard .sub {
     font-size: 11px;
+    white-space: nowrap;
+}
+.pns {
+    flex: 0 1 auto;
 }
 .cls {
     font-size: 11px;

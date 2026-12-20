@@ -195,9 +195,10 @@ const on = (prefix: string) => route.path === prefix || route.path.startsWith(pr
     padding: 0 5px;
     font-size: 10px;
 }
+/* Stops above the bar: a tap on another tab switches to it instead of only closing the sheet. */
 .scrim {
     position: fixed;
-    inset: 0;
+    inset: 0 0 calc(56px + env(safe-area-inset-bottom, 0px));
     z-index: 27;
     background: rgba(12, 13, 16, 0.35);
 }

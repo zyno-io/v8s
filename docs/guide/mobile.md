@@ -9,7 +9,7 @@ A phone needs [hosted mode](/guide/hosted): the web app talks to a `v8s server` 
 Browse to your v8s URL and sign in. v8s opens on **Problems**. The bottom bar has Problems, Clusters, Search, Starred, and More.
 
 - **Pick clusters** with the group chips. One tap selects a group such as `production`. Protected clusters show a lock in the selector and keep their typed confirmations on a phone (a delete holds the button instead).
-- **Read Problems.** Each card shows severity, cluster, what is wrong, and for how long. Tap a card for the evidence and quick actions.
+- **Read Problems.** Each card shows severity, the object, what is wrong, and its cluster, namespace and age. Tap a card for the evidence and quick actions. The family chips scroll sideways, and the button next to the search opens **View options**: show acknowledged problems, grouping, order, and class presets.
 - **Acknowledge or snooze** a problem you have handled.
 - **Search** for an object by name across the selected clusters.
 - Tap an object for a full-screen detail page with status, conditions, events, and related objects. Tabs scroll sideways.

@@ -191,4 +191,17 @@ const themeLabel = computed(() => ({ system: 'Theme: system', light: 'Theme: lig
         margin-left: 0;
     }
 }
+/* The 24px brand mark and problems badge keep their look; the hit area grows to 44px. */
+@media (pointer: coarse) {
+    .brand,
+    .problems {
+        position: relative;
+    }
+    .brand::after,
+    .problems::after {
+        content: '';
+        position: absolute;
+        inset: -10px -6px;
+    }
+}
 </style>

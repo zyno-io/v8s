@@ -1055,6 +1055,20 @@ async function main() {
             for (const n of ['Problems', 'Clusters', 'Search', 'Starred', 'More'])
                 await p.getByRole('navigation', { name: 'Main' }).getByText(n, { exact: true }).waitFor();
             await p.screenshot({ path: shot('phone-problems') });
+            // The list owns the first screen: one line of title and severity, the search, one row of chips, then cards.
+            const card = p.getByTestId('problem-card').first();
+            await card.waitFor({ timeout: 30000 });
+            const cardTop = (await card.boundingBox())?.y ?? 999;
+            assert.ok(cardTop <= 240, `the first problem card starts in the top 240px (${cardTop})`);
+            assert.equal(await p.getByTestId('show-acked').count(), 0, 'the acknowledged switch is in the options sheet');
+            await p.getByTestId('problems-options').tap();
+            const options = p.getByTestId('problems-options-sheet');
+            await options.getByTestId('show-acked').waitFor();
+            await options.getByTestId('group-by').waitFor();
+            await options.getByTestId('presets').waitFor();
+            await p.screenshot({ path: shot('phone-problems-options') });
+            await options.getByRole('button', { name: 'Done' }).tap();
+            await options.waitFor({ state: 'hidden' });
 
             await p.goto(`http://127.0.0.1:${stack.previewPort}/pods`);
             await p.locator('.pcard:not(.sk)').first().waitFor({ timeout: 30000 });

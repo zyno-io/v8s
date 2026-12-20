@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ProblemsGVR } from '@v8s/client';
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import type { GroupBy } from '@/lib/problems.ts';
 import type { SelectOption } from '@/lib/smart-select.ts';
@@ -38,9 +38,37 @@ const summary = computed(() => {
     const n = clusters.activeIds.length;
     const t = view.totals.value;
     const scope = isPhone.value ? '' : ` in ${n} cluster${n === 1 ? '' : 's'}`;
-    const hidden = t.acked && !store.showAcked ? ` · ${formatCount(t.acked)} acknowledged${isPhone.value ? '' : ' hidden'}` : '';
+    // On a phone the count shares a line with the title and the severity control; the acknowledged count is in the options sheet.
+    const hidden = t.acked && !store.showAcked && !isPhone.value ? ` · ${formatCount(t.acked)} acknowledged hidden` : '';
     return `${formatCount(t.shown)}${scope}${hidden}`;
 });
+
+// One notice per cluster is fine on a desktop; on a phone three of them would push the list off the first screen, so they fold
+// into one line that dismisses them all.
+const notices = computed(() => {
+    const u = view.unavailable.value;
+    if (!isPhone.value || u.length < 2) return u;
+    return [
+        { cluster: '', keys: u.flatMap(x => x.keys), text: `Some checks are unavailable in ${u.length} clusters (no permission to list their kinds)` }
+    ];
+});
+
+// Phone: grouping, order, presets and the acknowledged switch live in a bottom sheet behind one button, so the first screen is
+// the title, the search, the family chips and then the list.
+const optionsOpen = ref(false);
+const optionsBtn = ref<HTMLButtonElement | null>(null);
+const optionsEl = ref<HTMLElement | null>(null);
+const optionsOn = computed(() => Number(store.showAcked) + Number(grouping.value !== 'none') + Number(store.oldest && !view.aggregateActive.value));
+function closeOptions() {
+    optionsOpen.value = false;
+    optionsBtn.value?.focus();
+}
+watch(optionsOpen, async o => {
+    if (!o) return;
+    await nextTick();
+    optionsEl.value?.querySelector<HTMLElement>('button')?.focus();
+});
+watch(isPhone, p => !p && (optionsOpen.value = false));
 
 async function setClass(cls: string, on: boolean) {
     try {
@@ -111,18 +139,20 @@ const grouping = computed<string>({
                     :data-testid="`sev-${s.id}`"
                     @click="store.severity = s.id"
                 >
-                    {{ s.label }}
+                    {{ isPhone ? (s.short ?? s.label) : s.label }}
                 </button>
             </div>
-            <ProblemsPresets :classes="view.classes.value?.classes ?? []" @changed="view.reloadClasses()" />
-            <label class="sel opt">
-                <span class="sr-only">Group by</span>
-                <SmartSelect v-model="grouping" :options="groupChoices" aria-label="Group by" data-testid="group-by" />
-            </label>
-            <label class="sel opt">
-                <span class="sr-only">Order</span>
-                <SmartSelect v-model="store.oldest" :options="ORDER_OPTIONS" aria-label="Order" :disabled="view.aggregateActive.value" />
-            </label>
+            <template v-if="!isPhone">
+                <ProblemsPresets :classes="view.classes.value?.classes ?? []" @changed="view.reloadClasses()" />
+                <label class="sel opt">
+                    <span class="sr-only">Group by</span>
+                    <SmartSelect v-model="grouping" :options="groupChoices" aria-label="Group by" data-testid="group-by" />
+                </label>
+                <label class="sel opt">
+                    <span class="sr-only">Order</span>
+                    <SmartSelect v-model="store.oldest" :options="ORDER_OPTIONS" aria-label="Order" :disabled="view.aggregateActive.value" />
+                </label>
+            </template>
         </div>
         <div class="filters">
             <label class="field filter">
@@ -142,6 +172,23 @@ const grouping = computed<string>({
                 <span class="kbd">/</span>
             </label>
             <button
+                v-if="isPhone"
+                ref="optionsBtn"
+                class="btn obtn"
+                type="button"
+                aria-haspopup="dialog"
+                :aria-expanded="optionsOpen"
+                :aria-label="optionsOn ? `View options (${optionsOn} set)` : 'View options'"
+                data-testid="problems-options"
+                @click="optionsOpen = true"
+            >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M2 4.5h12M4.5 8h7M6.5 11.5h3" />
+                </svg>
+                <span v-if="optionsOn" class="odot" aria-hidden="true"></span>
+            </button>
+            <button
+                v-else
                 class="chip ackt"
                 type="button"
                 :aria-pressed="store.showAcked"
@@ -161,14 +208,58 @@ const grouping = computed<string>({
         <div v-if="store.groupBy === 'namespace' && view.namespaceTooMany.value" class="notice warn" role="status">
             Too many namespaces to group by (more than 100); choose a namespace filter first.
         </div>
-        <div v-for="u in view.unavailable.value" :key="u.cluster" class="notice warn" role="status" data-testid="problems-unavailable">
-            <span class="grow">{{ u.text }}</span>
+        <div v-for="u in notices" :key="u.cluster" class="notice warn" role="status" data-testid="problems-unavailable">
+            <span class="ntext">{{ u.text }}</span>
             <button class="btn sm ghost" type="button" :aria-label="`Dismiss: ${u.text}`" @click="store.dismiss(u.keys)">Dismiss</button>
         </div>
         <div v-if="view.classesError.value" class="notice danger" role="alert">Could not load problem classes: {{ view.classesError.value }}</div>
         <div class="card table-card">
             <ProblemsList :view="view" />
         </div>
+        <template v-if="isPhone && optionsOpen">
+            <div class="scrim" @click="closeOptions"></div>
+            <div
+                ref="optionsEl"
+                class="floating osheet"
+                role="dialog"
+                aria-label="View options"
+                data-testid="problems-options-sheet"
+                @keydown.esc.stop="closeOptions"
+            >
+                <div class="orow">
+                    <h2>View options</h2>
+                    <button class="btn" type="button" @click="closeOptions">Done</button>
+                </div>
+                <div class="orow">
+                    <span
+                        >Acknowledged problems<span v-if="view.totals.value.acked" class="muted">
+                            · {{ formatCount(view.totals.value.acked) }}</span
+                        ></span
+                    >
+                    <button
+                        class="chip ackt"
+                        type="button"
+                        :aria-pressed="store.showAcked"
+                        data-testid="show-acked"
+                        @click="store.showAcked = !store.showAcked"
+                    >
+                        {{ store.showAcked ? 'Shown' : 'Hidden' }}
+                    </button>
+                </div>
+                <div class="orow">
+                    <span>Group</span>
+                    <SmartSelect v-model="grouping" :options="groupChoices" aria-label="Group by" data-testid="group-by" />
+                </div>
+                <div class="orow">
+                    <span>Order</span>
+                    <SmartSelect v-model="store.oldest" :options="ORDER_OPTIONS" aria-label="Order" :disabled="view.aggregateActive.value" />
+                </div>
+                <div class="orow">
+                    <span>Class presets</span>
+                    <ProblemsPresets :classes="view.classes.value?.classes ?? []" @changed="view.reloadClasses()" />
+                </div>
+            </div>
+        </template>
     </main>
 </template>
 
@@ -199,6 +290,10 @@ h1 {
 }
 .summary {
     font-size: 13px;
+}
+.ntext {
+    flex: 1 1 0;
+    min-width: 0;
 }
 .filter {
     width: 300px;
@@ -267,29 +362,97 @@ h1 {
     }
     .head {
         gap: 8px;
+        flex-wrap: nowrap;
     }
-    .grow {
-        display: none;
+    .summary {
+        white-space: nowrap;
     }
+    /* title and count on the left, severity on the right, one line */
     .seg {
-        width: 100%;
+        flex: none;
     }
     .seg button {
-        flex: 1;
-        height: 40px;
+        height: 44px;
+        min-width: 44px;
+        padding: 0 11px;
+        text-align: center;
+    }
+    .filters {
+        row-gap: 6px;
     }
     .filter {
-        width: 100%;
-        height: 40px;
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+    }
+    .obtn {
+        position: relative;
+        flex: none;
+        width: 44px;
+        padding: 0;
+        justify-content: center;
+    }
+    .odot {
+        position: absolute;
+        top: 7px;
+        right: 7px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: var(--accent);
     }
     .chips {
+        flex: none;
         flex-wrap: nowrap;
         overflow-x: auto;
-        width: 100%;
-        padding-bottom: 2px;
+        /* bleeds to the screen edges so a cut-off chip reads as "scroll me", and the row ends on the last chip's padding */
+        width: calc(100% + 28px);
+        margin: 0 -14px;
+        padding: 4px 14px;
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+    }
+    .chips::-webkit-scrollbar {
+        display: none;
     }
     .notice {
         margin: 0 14px;
+        align-items: center;
+        padding: 4px 4px 4px 12px;
+        font-size: 12px;
+    }
+    .scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 29;
+        background: rgba(12, 13, 16, 0.35);
+    }
+    .osheet {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        max-height: 80vh;
+        overflow: auto;
+        padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+        border-radius: 14px 14px 0 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .osheet h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 650;
+    }
+    .orow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 44px;
+        font-size: 14px;
     }
     .table-card {
         border-radius: 0;

@@ -6,9 +6,10 @@ import { ProblemsGVR } from '@v8s/client';
 
 export type SeverityFilter = 'all' | 'error' | 'critical';
 
-export const SEVERITY_FILTERS: { id: SeverityFilter; label: string }[] = [
+/** `short` is the label on a phone, where the control shares a line with the page title. */
+export const SEVERITY_FILTERS: { id: SeverityFilter; label: string; short?: string }[] = [
     { id: 'all', label: 'All' },
-    { id: 'error', label: 'Error and up' },
+    { id: 'error', label: 'Error and up', short: 'Error+' },
     { id: 'critical', label: 'Critical' }
 ];
 

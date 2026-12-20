@@ -5,6 +5,22 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Changed
+
+- Problems on a phone: the list starts much higher. The title, count and severity filter share one line, search sits
+  next to one **View options** button (acknowledged, grouping, order and class presets, in a bottom sheet; grouping and
+  order were not reachable on a phone before), and the family chips are a single row that scrolls sideways. Cards also
+  show the **namespace** and the problem's **message**.
+
+### Fixed
+
+- Problems on a phone: the "Some checks are unavailable in …" notices showed only their **Dismiss** button, with no
+  text, and one notice per cluster could push the list off the screen. The text is back, and several notices fold into
+  one line.
+- Phone: with the Starred or More sheet open, a tap on another tab of the bottom bar now goes there instead of only
+  closing the sheet; the family chips' class switches no longer open underneath the bottom bar; and the top bar's
+  brand mark and problems badge, the severity filter and the family chips have 44 px touch targets.
+
 ## 0.15.0 — 2026-12-17
 
 ### Added
