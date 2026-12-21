@@ -105,6 +105,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The UI flows against the fake agent in a real browser: desktop, phone and foldable layouts, logs, shell, actions.
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+      - uses: ./.github/actions/setup-js
+      - name: Install Playwright Chromium
+        run: yarn workspace @v8s/ui playwright install --with-deps chromium
+      - name: UI flows
+        env:
+          E2E_SHOT_DIR: ${{ runner.temp }}/e2e-shots
+        run: |
+          mkdir -p "$E2E_SHOT_DIR"
+          yarn workspace @v8s/ui test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/e2e-shots
+          if-no-files-found: ignore
+          retention-days: 7
+
   docs:
     name: Docs
     runs-on: ubuntu-latest

@@ -16,7 +16,7 @@ import {
     ROW_H_FLOW_PHONE,
     verdictTone
 } from '@/lib/flows.ts';
-import { FollowTracker } from '@/lib/follow.ts';
+import { type FollowChange, FollowTracker } from '@/lib/follow.ts';
 import { dropCompensation, followItems, newLinesSince, viewRange } from '@/lib/logs.ts';
 import { isPhone } from '@/lib/viewport.ts';
 
@@ -99,7 +99,7 @@ function setTop(top: number) {
     const el = scroller.value;
     if (el) ft.setTop(el, top);
 }
-function apply(c: 'pause' | 'resume' | null) {
+function apply(c: FollowChange) {
     if (c === 'pause') emit('update:follow', false);
     else if (c === 'resume') resume();
 }
@@ -108,6 +108,7 @@ function onScroll() {
     if (!el) return;
     const c = ft.onScroll(el, props.follow, rowH.value);
     if (c === 'pause') emit('update:follow', false);
+    else if (c === 'hold') pin = true;
     else if (c === 'resume') {
         emit('update:follow', true);
         pin = true;
@@ -148,8 +149,10 @@ const pausedAt = ref(props.handle.total.value);
 watch(
     () => props.follow,
     f => {
-        if (f) pin = true;
-        else pausedAt.value = props.handle.total.value;
+        if (f) {
+            pin = true;
+            ft.resumed();
+        } else pausedAt.value = props.handle.total.value;
         schedule(true);
     },
     { flush: 'post' }

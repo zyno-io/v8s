@@ -5,24 +5,23 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.16.0 — 2026-12-20
+
 ### Changed
 
 - Problems on a phone: the list starts much higher. The title, count and severity filter share one line, search sits
   next to one **View options** button (acknowledged, grouping, order and class presets, in a bottom sheet; grouping and
   order were not reachable on a phone before), and the family chips are a single row that scrolls sideways. Cards also
   show the **namespace** and the problem's **message**.
-
 - Resource lists on a phone: the namespace and node menus and the status chips share one line that scrolls sideways, so
   Pods shows its first card about 100 px higher. The namespace and node menus open as a bottom sheet with rows a thumb
   can hit. Cards leave out a value an object does not have (`suspended`, `managed by`) instead of showing a bare label.
 - Logs on a phone: the options (container, follow, timestamps, wrap, previous, tail, download, clear) are one line that
   scrolls sideways above the search, and the log starts about 95 px higher.
 - Detail page on a touch screen: tabs and the close button are 44 px targets.
-
 - Vulnerabilities on a phone: the title, Refresh and Scan now share one line, the source, exposure and critical filters
   are one line that scrolls sideways, and so are the severity totals. The first image is about 140 px higher.
 - Diffs on a phone (Helm revisions, YAML review) are one column: an unchanged line once, a changed line as old then new.
-
 - Below 900 px wide (phones, foldables, small tablets) the **v** mark in the top bar opens the navigation: starred types,
   Problems and every resource type, with the theme and version. There is no bar along the bottom, so lists and detail
   pages use the whole height. Clusters, search and the problems count stay in the top bar, which is a little taller on a
@@ -36,12 +35,14 @@ release notes when the tag has no annotation.
 - The UI's bundles are now cached by the browser (they had no cache headers, so every launch downloaded them again), and
   a small service worker lets the installed app open with no network: it then shows "can't reach the agent" with Retry
   instead of the browser's error page. The worker never answers for the agent and keeps no cluster data.
-
 - Cluster selector: **New group** appears only while groups are being managed (**Manage groups** at the bottom until a
   group exists, **Manage** next to the groups after), and Cancel and Connect always share a line.
 
 ### Fixed
 
+- Logs and network flows: pressing **End** (or **Follow**) right after scrolling up did not always follow again. The
+  browser was still animating the scroll up and its last steps were read as a new scroll away from the bottom. For a
+  moment after you resume, such leftover movement is overridden instead.
 - iPhone and iPad: text is no longer enlarged by the browser on wide layouts (YAML and the shell's status line came out
   far larger than the rest of the page).
 - Installed on an iPhone or iPad home screen, **Download** in the logs replaced the app with the file and left no way
