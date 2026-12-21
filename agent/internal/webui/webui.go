@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"strings"
 )
 
 //go:embed all:dist
@@ -39,6 +40,14 @@ func handler(fsys fs.FS) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Security-Policy", csp)
 		p := path.Clean("/" + r.URL.Path)
+		// Embedded files carry no modification time, so without this the browser has nothing to validate with and
+		// downloads the whole bundle on every launch. Vite names everything under assets/ by content hash, so those never
+		// change; the rest (index.html, sw.js, manifest) is checked each time.
+		if strings.HasPrefix(p, "/assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		if path.Ext(p) == "" && p != "/" {
 			if _, err := fs.Stat(fsys, p[1:]); err != nil {
 				r2 := *r

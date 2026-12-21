@@ -17,7 +17,7 @@ import {
     TAIL_OPTIONS
 } from '@/lib/logs.ts';
 import { errorText } from '@/lib/mutations.ts';
-import { isPhone } from '@/lib/viewport.ts';
+import { isPhone, isIosApp } from '@/lib/viewport.ts';
 import { withWriteConfirm } from '@/lib/write-confirm.ts';
 import { useClustersStore } from '@/stores/clusters.ts';
 import { useUiStore } from '@/stores/ui.ts';
@@ -180,6 +180,10 @@ function onSearchKey(e: KeyboardEvent) {
 // ---- actions ----
 
 async function download() {
+    if (isIosApp) {
+        ui.toast('warning', 'Downloads are not available in the installed app. Open v8s in Safari to download a log.');
+        return;
+    }
     const params = downloadParams(props.target, { container: isPod.value ? container.value : undefined, previous: previous.value });
     const filename = downloadFilename(props.target, isPod.value ? container.value : undefined);
     try {
@@ -265,7 +269,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
                     <SmartSelect v-model="tail" :options="TAIL_CHOICES" size="sm" aria-label="Tail lines" />
                 </label>
                 <div v-if="isPhone" class="group" role="group" aria-label="Log actions">
-                    <button type="button" class="btn sm" data-testid="logs-download" @click="download">Download</button>
+                    <button v-if="!isIosApp" type="button" class="btn sm" data-testid="logs-download" @click="download">Download</button>
                     <button type="button" class="btn sm" :disabled="!handle" @click="clear">Clear</button>
                 </div>
             </div>
@@ -299,7 +303,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
             </div>
 
             <div v-if="!isPhone" class="group end" role="group" aria-label="Log actions">
-                <button type="button" class="btn sm" data-testid="logs-download" @click="download">Download</button>
+                <button v-if="!isIosApp" type="button" class="btn sm" data-testid="logs-download" @click="download">Download</button>
                 <button type="button" class="btn sm" :disabled="!handle" @click="clear">Clear</button>
             </div>
         </div>
@@ -338,7 +342,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     flex-direction: column;
     gap: 8px;
     /* The viewer is size-contained, so the pane needs a definite height; a parent can override it. */
-    height: calc(100dvh - 230px - var(--nav-b));
+    height: calc(100dvh - 230px);
     min-height: 320px;
 }
 /* Groups don't wrap internally, so the toolbar wraps whole groups and never strands one button. */
@@ -406,7 +410,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
 }
 @media (max-width: 639.98px) {
     .logs {
-        height: calc(100dvh - 190px - var(--nav-b));
+        height: calc(100dvh - 190px);
     }
     .bar {
         flex-direction: column;
