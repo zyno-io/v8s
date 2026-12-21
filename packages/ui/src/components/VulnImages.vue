@@ -269,36 +269,39 @@ function onScan() {
                 </svg>
                 <input v-model="text" type="search" placeholder="Filter images" aria-label="Filter images" autocomplete="off" spellcheck="false" />
             </label>
-            <SmartSelect v-if="sources.length > 1" v-model="source" :options="sourceOptions" aria-label="Scanner source" />
-            <CheckMenu
-                v-model="exposedVia"
-                :options="filterOptions"
-                label="Exposed via filter"
-                heading="Show images exposed via"
-                clearable
-                btn-class="btn"
-                testid="exposure-filter"
-            >
-                Exposed via: {{ filterLabel }}
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                    <path d="M4 6l4 4 4-4" />
-                </svg>
-            </CheckMenu>
-            <CheckMenu
-                v-if="isPhone"
-                v-model="exposureDef"
-                :options="defOptions"
-                label="What counts as exposed"
-                heading="Count as exposed"
-                required
-                btn-class="btn"
-            >
-                Exposure definition
-            </CheckMenu>
-            <label class="chip-wrap">
-                <input v-model="onlyCritical" class="sr-only chip-input" type="checkbox" data-testid="only-critical" />
-                <span class="chip" :class="{ on: onlyCritical }">Only critical</span>
-            </label>
+            <!-- No box of its own on a desktop; one sideways-scrolling line on a phone. -->
+            <div class="frow">
+                <SmartSelect v-if="sources.length > 1" v-model="source" :options="sourceOptions" aria-label="Scanner source" />
+                <CheckMenu
+                    v-model="exposedVia"
+                    :options="filterOptions"
+                    label="Exposed via filter"
+                    heading="Show images exposed via"
+                    clearable
+                    btn-class="btn"
+                    testid="exposure-filter"
+                >
+                    Exposed via: {{ filterLabel }}
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                        <path d="M4 6l4 4 4-4" />
+                    </svg>
+                </CheckMenu>
+                <CheckMenu
+                    v-if="isPhone"
+                    v-model="exposureDef"
+                    :options="defOptions"
+                    label="What counts as exposed"
+                    heading="Count as exposed"
+                    required
+                    btn-class="btn"
+                >
+                    Exposure definition
+                </CheckMenu>
+                <label class="chip-wrap">
+                    <input v-model="onlyCritical" class="sr-only chip-input" type="checkbox" data-testid="only-critical" />
+                    <span class="chip" :class="{ on: onlyCritical }">Only critical</span>
+                </label>
+            </div>
             <div class="grow"></div>
             <span class="tots muted" aria-label="Totals of the listed images">
                 <span v-for="k in SEVERITIES" :key="k" class="tag" :class="totals[k] > 0 ? sevTone(k) : ''"
@@ -455,6 +458,9 @@ h1 {
     display: flex;
     gap: 4px;
     flex-wrap: wrap;
+}
+.frow {
+    display: contents;
 }
 .table-card {
     flex: 1 1 0;
@@ -645,9 +651,50 @@ h1 {
     }
 }
 @media (max-width: 639.98px) {
+    .head {
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+    .summary {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .head .btn,
+    .menuwrap {
+        flex: none;
+    }
+    .filters {
+        row-gap: 6px;
+    }
     .filter {
         width: 100%;
-        height: 40px;
+    }
+    .frow,
+    .tots {
+        display: flex;
+        align-items: center;
+        flex: none;
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        overscroll-behavior-x: contain;
+    }
+    .frow {
+        gap: 8px;
+    }
+    .frow::-webkit-scrollbar,
+    .tots::-webkit-scrollbar {
+        display: none;
+    }
+    .frow > *,
+    .tots > * {
+        flex: none;
+    }
+    .filters > .grow {
+        display: none;
     }
 }
 @media (pointer: coarse) {

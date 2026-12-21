@@ -875,6 +875,11 @@ function metricText(c: ColPlan, row: Row): string {
     if (c.kind === 'ready') return `${row[c.idx]}/${containersIdx.value >= 0 ? row[containersIdx.value] : ''}`;
     return String(row[c.idx] ?? '');
 }
+/** A phone card's "label value"; empty (and so not shown, see `.pc-meta .c:empty`) when the object has no value for it. */
+function cardMetric(c: ColPlan, row: Row): string {
+    const v = metricText(c, row);
+    return v === '' ? '' : c.label.toLowerCase() + ' ' + v;
+}
 </script>
 
 <template>
@@ -1049,7 +1054,7 @@ function metricText(c: ColPlan, row: Row): string {
                             ><template v-if="ageCol">{{ formatAge(n(it.row[ageCol.idx]), nowMs) }}</template>
                         </div>
                         <div class="pc-meta">
-                            <span v-for="c in cardMetrics" :key="c.key" class="c">{{ c.label.toLowerCase() }} {{ metricText(c, it.row) }}</span>
+                            <span v-for="c in cardMetrics" :key="c.key" class="c">{{ cardMetric(c, it.row) }}</span>
                             <span
                                 v-for="cu in cardUse(it.row)"
                                 :key="0"
@@ -1128,6 +1133,9 @@ function metricText(c: ColPlan, row: Row): string {
 }
 .pcard .mono {
     font-size: 11px;
+}
+.pc-meta .c:empty {
+    display: none;
 }
 .pcard.sk i {
     display: block;

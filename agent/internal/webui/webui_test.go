@@ -30,6 +30,13 @@ func TestHandlerSPAFallback(t *testing.T) {
 		if rec.Header().Get("Content-Security-Policy") == "" {
 			t.Errorf("%s: missing CSP", path)
 		}
+		wantCache := "no-cache"
+		if strings.HasPrefix(path, "/assets/") {
+			wantCache = "public, max-age=31536000, immutable"
+		}
+		if got := rec.Header().Get("Cache-Control"); got != wantCache {
+			t.Errorf("%s: Cache-Control=%q, want %q", path, got, wantCache)
+		}
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/missing.js", nil))

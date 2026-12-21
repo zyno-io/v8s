@@ -148,7 +148,7 @@ Acknowledgements belong to you and persist across restarts (stored in your local
 
 ## On a phone
 
-Problems is the landing tab on a phone. It loads a tiny summary first (counts per cluster and class), then a small window of rows, and fetches detail only when you open an entry. Acknowledge and snooze work from the phone. See [On a phone](/guide/mobile).
+Problems is the landing tab on a phone. It loads a tiny summary first (counts per cluster and class), then a small window of rows, and fetches detail only when you open an entry. The severity filter, the search and the family chips stay above the list; acknowledged problems, grouping, order and presets are behind the **View options** button next to the search. Acknowledge and snooze work from the phone. See [On a phone](/guide/mobile).
 
 ## How it stays cheap
 

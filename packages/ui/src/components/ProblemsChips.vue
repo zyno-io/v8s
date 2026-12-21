@@ -262,7 +262,7 @@ input:focus-visible + .track {
         left: 12px !important;
         right: 12px;
         top: auto !important;
-        bottom: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
         width: auto;
         max-height: 60vh;
     }
@@ -272,8 +272,20 @@ input:focus-visible + .track {
         height: 36px;
     }
     .pair button.caret {
-        min-width: 32px;
+        min-width: 44px;
         justify-content: center;
+    }
+    /* 36px look, 44px target: the row has 4px of padding above and below for this */
+    .pair {
+        overflow: visible;
+    }
+    .pair button {
+        position: relative;
+    }
+    .pair button::after {
+        content: '';
+        position: absolute;
+        inset: -4px 0;
     }
 }
 </style>

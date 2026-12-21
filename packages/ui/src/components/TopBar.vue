@@ -9,6 +9,7 @@ import UpdateIndicator from '@/components/UpdateIndicator.vue';
 import { getAgent, getProblemsAll } from '@/lib/agent.ts';
 import { formatCount } from '@/lib/format.ts';
 import { versionTitle } from '@/lib/update.ts';
+import { isNarrow } from '@/lib/viewport.ts';
 import { useClustersStore } from '@/stores/clusters.ts';
 import { useSidebarStore } from '@/stores/sidebar.ts';
 import { useUiStore } from '@/stores/ui.ts';
@@ -57,7 +58,27 @@ const themeLabel = computed(() => ({ system: 'Theme: system', light: 'Theme: lig
                 <path d="M6 3v10" />
             </svg>
         </button>
-        <router-link class="brand" to="/pods" :title="versionTitle(agentInfo?.version)">
+        <!-- Below 900px there is no sidebar: the mark opens the navigation menu (NavMenu). -->
+        <button
+            v-if="isNarrow"
+            class="brand brand-btn"
+            type="button"
+            aria-label="Menu"
+            aria-haspopup="dialog"
+            :aria-expanded="ui.menuOpen"
+            data-testid="nav-menu-btn"
+            @click="ui.menuOpen = !ui.menuOpen"
+        >
+            <span class="mark">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M3 3l5 10 5-10" />
+                </svg>
+            </span>
+            <svg class="bcaret" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 6l4 4 4-4" />
+            </svg>
+        </button>
+        <router-link v-else class="brand" to="/pods" :title="versionTitle(agentInfo?.version)">
             <span class="mark">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                     <path d="M3 3l5 10 5-10" />
@@ -140,6 +161,20 @@ const themeLabel = computed(() => ({ system: 'Theme: system', light: 'Theme: lig
 .cluster-btn {
     margin-left: 8px;
 }
+.brand-btn {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    color: var(--text2);
+    border-radius: 8px;
+}
+.brand-btn:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+}
 .search {
     width: 420px;
     margin-left: 8px;
@@ -189,6 +224,19 @@ const themeLabel = computed(() => ({ system: 'Theme: system', light: 'Theme: lig
     }
     .cluster-btn {
         margin-left: 0;
+    }
+}
+/* The 24px brand mark and problems badge keep their look; the hit area grows to 44px. */
+@media (pointer: coarse) {
+    .brand,
+    .problems {
+        position: relative;
+    }
+    .brand::after,
+    .problems::after {
+        content: '';
+        position: absolute;
+        inset: -10px -6px;
     }
 }
 </style>

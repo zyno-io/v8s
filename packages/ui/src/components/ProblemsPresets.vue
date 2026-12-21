@@ -140,4 +140,20 @@ function close() {
     display: flex;
     gap: 8px;
 }
+@media (max-width: 639.98px) {
+    .wrap {
+        position: static;
+    }
+    .menu {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        top: auto;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        width: auto;
+        max-width: none;
+        max-height: 70vh;
+        overflow: auto;
+    }
+}
 </style>
