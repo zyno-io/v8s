@@ -130,10 +130,10 @@ function dragKey(e: KeyboardEvent) {
 <style scoped>
 .ns-dock {
     position: fixed;
-    /* clear of the touch navigation (0 on a desktop) */
-    left: var(--nav-l, 0px);
+    left: 0;
     right: 0;
-    bottom: max(var(--nav-b, 0px), var(--kb, 0px));
+    /* ends at the soft keyboard when one is up */
+    bottom: var(--kb, 0px);
     z-index: 40;
     display: flex;
     flex-direction: column;

@@ -435,7 +435,7 @@ const TAB_LABEL: Record<DrawerTab, string> = {
 }
 .drawer {
     position: fixed;
-    top: 46px;
+    top: var(--top-h);
     right: 0;
     bottom: 0;
     width: var(--dw, 600px);
@@ -584,13 +584,12 @@ h2 {
     }
 }
 @media (max-width: 899.98px) {
-    /* full screen, but clear of the navigation bar (or rail), which used to cover the page's last 56px */
     .drawer {
         width: auto;
-        left: var(--nav-l);
+        left: 0;
         top: 0;
         /* with the soft keyboard up, ends at the keyboard: the shell's key row and prompt stay in view */
-        bottom: max(var(--nav-b), var(--kb, 0px));
+        bottom: var(--kb, 0px);
     }
     /* kind and namespace stay on one line next to the Actions button */
     .meta > .small {

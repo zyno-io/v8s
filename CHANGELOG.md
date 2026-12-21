@@ -23,30 +23,33 @@ release notes when the tag has no annotation.
   are one line that scrolls sideways, and so are the severity totals. The first image is about 140 px higher.
 - Diffs on a phone (Helm revisions, YAML review) are one column: an unchanged line once, a changed line as old then new.
 
-- Foldable phones and phones held sideways: when the screen is short and wide (a folded iPhone Duo in landscape, any
-  iPhone on its side) the navigation is a rail down the left edge instead of a bar taking a sixth of the height, Problems
-  and resource lists drop their title line, and the detail page's header is one line. The list gets about twice the room
-  (96 → 206 px on a folded Duo in landscape). Held half open like a book, the detail page takes the right half of the
-  screen and the list keeps the left (Safari 27.1 with the Viewport Segments flag on; Chrome and Edge).
-
-- Phone: a detail page's **Actions** open as a sheet at the bottom with 48 px rows, instead of a small menu in the top
-  corner. The shell's extra keys (Esc, Tab, Ctrl, arrows) are one line that scrolls sideways, and with the on-screen
-  keyboard up the detail page and a docked node shell end at the keyboard, so the prompt and the keys stay in view.
-  Opening the cluster selector on a touch screen no longer raises the keyboard, and with no groups yet its empty
-  Groups block is gone (New group is at the bottom), leaving the room to the cluster list. YAML wraps long lines by default on a
-  phone, and the edit toolbar fits one line.
-
+- Below 900 px wide (phones, foldables, small tablets) the **v** mark in the top bar opens the navigation: starred types,
+  Problems and every resource type, with the theme and version. There is no bar along the bottom, so lists and detail
+  pages use the whole height. Clusters, search and the problems count stay in the top bar, which is a little taller on a
+  touch screen so its buttons no longer touch its edges.
+- Resource lists: the selected clusters are one button at the right of the title, showing how many there are and a dot
+  in the color of the worst state. The per-cluster chips (sync state, elevate) are in its dropdown instead of filling
+  the title row, at every width.
+- Phones held sideways and folded foldables in landscape: Problems and resource lists drop their title line and the
+  detail page's header is one line, leaving the height to rows. Held half open like a book, the detail page takes the
+  right half of the screen and the list keeps the left (Safari 27.1 with the Viewport Segments flag on; Chrome and Edge).
 - The UI's bundles are now cached by the browser (they had no cache headers, so every launch downloaded them again), and
   a small service worker lets the installed app open with no network: it then shows "can't reach the agent" with Retry
   instead of the browser's error page. The worker never answers for the agent and keeps no cluster data.
 
+- Cluster selector: **New group** appears only while groups are being managed (**Manage groups** at the bottom until a
+  group exists, **Manage** next to the groups after), and Cancel and Connect always share a line.
+
 ### Fixed
 
+- iPhone and iPad: text is no longer enlarged by the browser on wide layouts (YAML and the shell's status line came out
+  far larger than the rest of the page).
+- Installed on an iPhone or iPad home screen, **Download** in the logs replaced the app with the file and left no way
+  back. It is not offered there; open v8s in Safari to download a log.
 - Between 640 and 900 px wide (an open iPhone Duo or a small tablet in portrait, most iPhones on their side) there was no
-  navigation at all: the sidebar is hidden below 900 px and the bottom bar only appeared below 640 px. The bottom bar
-  now covers everything below 900 px, and Problems keeps its grouping and order controls there.
-- Phone: the bottom bar covered the last 56 px of an open detail page (the end of the YAML, the last log lines). The
-  page now ends at the bar, as does a docked node shell.
+  navigation at all: the sidebar is hidden below 900 px and the bottom bar only appeared below 640 px. The menu under
+  the **v** mark covers everything below 900 px, and Problems keeps its grouping and order controls there.
+- A docked node shell and an open detail page end at the on-screen keyboard instead of running under it.
 - Helm release page: the header, tabs and content were centered and only as wide as their content, and on a phone the
   History table made the whole page wider than the screen. They fill the panel now, and the table scrolls in its own
   box. On a phone the release name is no longer shown twice.
@@ -54,9 +57,8 @@ release notes when the tag has no annotation.
 - Problems on a phone: the "Some checks are unavailable in …" notices showed only their **Dismiss** button, with no
   text, and one notice per cluster could push the list off the screen. The text is back, and several notices fold into
   one line.
-- Phone: with the Starred or More sheet open, a tap on another tab of the bottom bar now goes there instead of only
-  closing the sheet; the family chips' class switches no longer open underneath the bottom bar; and the top bar's
-  brand mark and problems badge, the severity filter and the family chips have 44 px touch targets.
+- Phone: the family chips' class switches no longer open off the bottom of the screen, and the top bar's mark and
+  problems count have 44 px hit areas.
 
 ## 0.15.0 — 2026-12-17
 

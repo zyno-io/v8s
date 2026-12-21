@@ -6,7 +6,7 @@ A phone needs [hosted mode](/guide/hosted): the web app talks to a `v8s server` 
 
 ## Open it
 
-Browse to your v8s URL and sign in. v8s opens on **Problems**. The bottom bar has Problems, Clusters, Search, Starred, and More.
+Browse to your v8s URL and sign in. v8s opens on **Problems**. The top bar has everything: the **v** mark opens the menu (starred types, Problems, every resource type), next to it are the cluster selector and search, and the problems count is on the right.
 
 - **Pick clusters** with the group chips. One tap selects a group such as `production`. Protected clusters show a lock in the selector and keep their typed confirmations on a phone (a delete holds the button instead).
 - **Read Problems.** Each card shows severity, the object, what is wrong, and its cluster, namespace and age. Tap a card for the evidence and quick actions. The family chips scroll sideways, and the button next to the search opens **View options**: show acknowledged problems, grouping, order, and class presets.
@@ -41,8 +41,8 @@ The server does the watching, so your phone's battery and data plan do not pay f
 
 ## Layout differences
 
-- Below 900 px the sidebar gives way to the bottom bar: Problems, Clusters, Search, Starred and **More** (every resource type).
-- On a short, wide screen (a phone on its side) the bar becomes a rail down the left edge, and lists drop their title line to leave room for rows.
+- Below 900 px the sidebar gives way to a menu under the **v** mark in the top bar. Nothing sits along the bottom, so lists use the whole height.
+- On a short, wide screen (a phone on its side) lists drop their title line to leave room for rows.
 - Below 640 px tables become fixed-height cards: name and status on the first line, cluster, namespace, and age under it, one key number on the right. Multi-select is long-press.
 - Touch targets are at least 44 px.
 - Filters stay out of the way: a list has its search, then one line with the namespace and node menus and the status chips (swipe it sideways), then the cards. The menus open as a bottom sheet. The log options are one line that scrolls sideways too.
@@ -52,13 +52,13 @@ The server does the watching, so your phone's battery and data plan do not pay f
 
 v8s lays itself out by the size of the browser window, so a foldable needs no setting. On an iPhone Duo:
 
-| How you hold it                | Safari's window | What you get                                               |
-| ------------------------------ | --------------- | ---------------------------------------------------------- |
-| Folded, upright                | 382 px wide     | The phone layout: cards and the bottom bar                 |
-| Folded, sideways               | 594 × 368       | Cards, the navigation as a rail on the left, no title line |
-| Open, upright                  | 669 px wide     | Tables with the bottom bar                                 |
-| Open, sideways                 | 951 px wide     | The desktop layout with the sidebar                        |
-| Open, two windows side by side | 385 px wide     | The phone layout in each window                            |
+| How you hold it                | Safari's window | What you get                         |
+| ------------------------------ | --------------- | ------------------------------------ |
+| Folded, upright                | 382 px wide     | The phone layout: cards              |
+| Folded, sideways               | 594 × 368       | Cards, no title line                 |
+| Open, upright                  | 669 px wide     | Tables, with the menu under the mark |
+| Open, sideways                 | 951 px wide     | The desktop layout with the sidebar  |
+| Open, two windows side by side | 385 px wide     | The phone layout in each window      |
 
 Folding, unfolding or turning the phone keeps what is open: the page, its filters, the object and its tab are in the URL.
 

@@ -12,7 +12,6 @@ import { errorText } from '@/lib/mutations.ts';
 import { moveStoredRecent } from '@/lib/recent-namespaces.ts';
 import { renameStoredGroup } from '@/lib/remember.ts';
 import { deleteGroupPatch, dismissedLinks, groupList, groupPatch, renameGroupPatch } from '@/lib/settings.ts';
-import { isPhone, isShort } from '@/lib/viewport.ts';
 import { useClustersStore } from '@/stores/clusters.ts';
 import { useSettingsStore } from '@/stores/settings.ts';
 
@@ -65,7 +64,11 @@ const note = computed(() => {
 watch(
     () => clusters.popoverOpen,
     async open => {
-        if (!open) linkedOpen.value = false;
+        if (!open) {
+            linkedOpen.value = false;
+            managing.value = false;
+            creating.value = false;
+        }
         if (open) {
             filter.value = '';
             await nextTick();
@@ -85,9 +88,13 @@ function connect() {
 // ---- groups: create, rename, delete ----
 const managing = ref(false);
 const creating = ref(false);
-/** A touch layout with no groups yet: the Groups block would be a heading over one button, so it is left out and
- *  New group moves to the foot. It comes back as soon as a group exists or one is being named. */
-const noGroups = computed(() => (isPhone.value || isShort.value) && !groups.value.length && !fixedGroups.value.length && !creating.value);
+/** The Groups block shows once there is a group, or while groups are being managed: with none it would be a heading over
+ *  nothing. Until then Manage groups is in the foot. New group is offered only while managing. */
+function toggleManaging() {
+    managing.value = !managing.value;
+    if (!managing.value) cancelCreate();
+}
+const showGroups = computed(() => groups.value.length > 0 || fixedGroups.value.length > 0 || managing.value || creating.value);
 const newName = ref('');
 const renaming = ref('');
 const renameTo = ref('');
@@ -167,15 +174,15 @@ const suggestions = computed(() =>
         <div class="backdrop" @mousedown="clusters.close()"></div>
         <section class="floating panel" role="dialog" aria-label="Choose clusters">
             <div class="head">
-                <div v-if="!noGroups" class="hl">
+                <div v-if="showGroups" class="hl">
                     <span class="lbl">Groups</span>
                     <span class="muted small khint">click selects a group, shift-click adds it</span>
                     <div class="grow"></div>
-                    <button v-if="groups.length" class="btn ghost sm" type="button" :aria-pressed="managing" @click="managing = !managing">
+                    <button class="btn ghost sm" type="button" :aria-pressed="managing" data-testid="manage-groups" @click="toggleManaging">
                         {{ managing ? 'Done' : 'Manage' }}
                     </button>
                 </div>
-                <div v-if="!noGroups" class="gchips">
+                <div v-if="showGroups" class="gchips">
                     <button
                         v-for="[g, ids] in fixedGroups"
                         :key="'fixed:' + g"
@@ -190,8 +197,14 @@ const suggestions = computed(() =>
                     <button v-for="[g, ids] in groups" :key="g" class="chip" type="button" @click="pickGroup(ids, $event)">
                         {{ g }} <span class="muted">{{ ids.length }}</span>
                     </button>
-                    <button v-if="!creating" class="btn ghost sm" type="button" @click="creating = true">+ New group</button>
-                    <form v-else class="newg" @submit.prevent="createGroup" @keydown.esc.stop="cancelCreate" @focusout="onCreateFocusOut">
+                    <button v-if="managing && !creating" class="btn ghost sm" type="button" @click="creating = true">+ New group</button>
+                    <form
+                        v-else-if="managing"
+                        class="newg"
+                        @submit.prevent="createGroup"
+                        @keydown.esc.stop="cancelCreate"
+                        @focusout="onCreateFocusOut"
+                    >
                         <label class="field sm"
                             ><input v-model="newName" v-focus type="text" placeholder="Group name" aria-label="New group name"
                         /></label>
@@ -299,15 +312,22 @@ const suggestions = computed(() =>
             <p v-if="clusters.error" class="err" role="alert">{{ clusters.error }}</p>
             <div class="foot">
                 <span class="small note">{{ note }}</span>
-                <button class="btn ghost sm" type="button" aria-haspopup="dialog" data-testid="linked-open" @click="linkedOpen = true">
-                    Linked contexts…{{ linkCount ? ` (${linkCount})` : '' }}
-                </button>
-                <button v-if="noGroups" class="btn ghost sm" type="button" data-testid="new-group-foot" @click="creating = true">New group…</button>
+                <span class="links">
+                    <button class="btn ghost sm" type="button" aria-haspopup="dialog" data-testid="linked-open" @click="linkedOpen = true">
+                        Linked contexts…{{ linkCount ? ` (${linkCount})` : '' }}
+                    </button>
+                    <button v-if="!showGroups" class="btn ghost sm" type="button" data-testid="manage-groups-foot" @click="managing = true">
+                        Manage groups
+                    </button>
+                </span>
                 <div class="grow"></div>
-                <button class="btn" type="button" @click="clusters.close()">Cancel</button>
-                <button class="btn primary" type="button" :disabled="clusters.connecting" @click="connect">
-                    {{ clusters.connecting ? 'Connecting…' : 'Connect' }}
-                </button>
+                <!-- one unit: Cancel and Connect never end up on different lines -->
+                <span class="acts">
+                    <button class="btn" type="button" @click="clusters.close()">Cancel</button>
+                    <button class="btn primary" type="button" :disabled="clusters.connecting" @click="connect">
+                        {{ clusters.connecting ? 'Connecting…' : 'Connect' }}
+                    </button>
+                </span>
             </div>
         </section>
         <LinkedContextsDialog v-if="linkedOpen" @close="linkedOpen = false" />
@@ -323,7 +343,7 @@ const suggestions = computed(() =>
 .panel {
     position: fixed;
     z-index: 41;
-    top: 52px;
+    top: calc(var(--top-h) + 6px);
     left: 92px;
     width: min(580px, calc(100vw - 16px));
     max-height: calc(100vh - 68px);
@@ -536,13 +556,34 @@ const suggestions = computed(() =>
 .foot .btn {
     white-space: nowrap;
 }
+.links,
+.acts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
 @media (max-width: 639.98px) {
     .panel {
-        left: calc(8px + var(--nav-l));
-        top: 52px;
+        left: 8px;
+        top: calc(var(--top-h) + 6px);
         width: auto;
         right: 8px;
-        max-height: calc(100dvh - 60px - var(--nav-b));
+        max-height: calc(100dvh - var(--top-h) - 14px);
+    }
+    /* two lines: the links, then the note with Cancel and Connect at its right */
+    .links {
+        order: -1;
+        flex-basis: 100%;
+    }
+    .note {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .foot > .grow {
+        display: none;
     }
 }
 /* a mouse-and-keyboard hint */
