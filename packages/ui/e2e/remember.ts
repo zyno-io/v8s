@@ -59,15 +59,21 @@ async function main() {
                 const sel = JSON.parse((await stored(page, 'v8s:selection'))!) as { ids: string[] };
                 assert.deepEqual([...sel.ids].sort(), [...names].sort());
                 // The agent keeps its selection per process: restart it so the reload starts with nothing connected (localStorage must supply the pre-check).
+                // No page may be open across the restart: an open one reconnects by itself and restores its clusters, and whether
+                // that lands before the reload is a race.
+                await page.goto('about:blank');
                 await stack.restartAgent();
-                await page.reload();
+                await page.goto(stack.url);
                 await dialogOf(page).waitFor({ timeout: 20000 });
                 assert.deepEqual(await checkedIdx(page), [0, 2]);
                 assert.equal(await page.locator('.scroller .row:not(.sk)').count(), 0);
                 await dialogOf(page).getByText('remembered from last time').waitFor();
             });
 
-            await step('+ New group focuses the name field; a click elsewhere cancels it', async () => {
+            await step('New group is behind Manage groups; it focuses the name field; a click elsewhere cancels it', async () => {
+                assert.equal(await dialogOf(page).getByRole('button', { name: '+ New group' }).count(), 0, 'no New group until groups are managed');
+                assert.equal(await dialogOf(page).getByLabel('New group name').count(), 0, 'no name field until groups are managed');
+                await dialogOf(page).getByTestId('manage-groups-foot').click();
                 await dialogOf(page).getByRole('button', { name: '+ New group' }).click();
                 const field = dialogOf(page).getByLabel('New group name');
                 assert.ok(await field.evaluate(el => el === document.activeElement), 'name field is focused');
@@ -143,7 +149,7 @@ async function main() {
                 await page.locator('.cluster-btn').click();
                 const d = dialogOf(page);
                 await d.waitFor();
-                await d.getByRole('button', { name: 'Manage' }).click();
+                await d.getByTestId('manage-groups').click();
                 await d.getByRole('button', { name: 'Rename' }).first().click();
                 await d.getByLabel('Rename duo').fill('pair');
                 await d.getByLabel('Rename duo').press('Enter');

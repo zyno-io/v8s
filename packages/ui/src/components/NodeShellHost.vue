@@ -132,7 +132,8 @@ function dragKey(e: KeyboardEvent) {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    /* ends at the soft keyboard when one is up */
+    bottom: var(--kb, 0px);
     z-index: 40;
     display: flex;
     flex-direction: column;

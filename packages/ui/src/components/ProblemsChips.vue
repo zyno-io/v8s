@@ -262,8 +262,7 @@ input:focus-visible + .track {
         left: 12px !important;
         right: 12px;
         top: auto !important;
-        /* above the bottom navigation */
-        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
         width: auto;
         max-height: 60vh;
     }

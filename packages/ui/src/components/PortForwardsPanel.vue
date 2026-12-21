@@ -151,7 +151,7 @@ async function removeSaved(i: number) {
 <style scoped>
 .pfp {
     position: fixed;
-    top: 52px;
+    top: calc(var(--top-h) + 6px);
     right: 12px;
     width: min(460px, calc(100vw - 24px));
     max-height: calc(100vh - 68px);

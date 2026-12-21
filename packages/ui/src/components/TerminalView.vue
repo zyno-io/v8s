@@ -262,9 +262,13 @@ defineExpose({ focus: () => term?.focus() });
     padding: 4px 8px;
     font-size: 12px;
 }
+/* one line that scrolls sideways: a second line costs the terminal three rows above the soft keyboard */
 .tv-keys {
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
     gap: 4px;
     padding: 4px;
     border-top: 1px solid #2a2d36;
@@ -273,6 +277,7 @@ defineExpose({ focus: () => term?.focus() });
     min-width: 44px;
     min-height: 44px;
     flex: 1 0 auto;
+    padding: 0 10px;
     touch-action: manipulation;
     font-family: ui-monospace, Menlo, monospace;
 }
