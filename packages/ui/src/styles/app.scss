@@ -13,6 +13,23 @@ body,
     margin: 0;
 }
 
+// iOS enlarges text it judges too small for a wide block (a phone on its side, an open foldable): YAML, shell status and
+// other small text came out far larger than set. Sizes here are chosen per layout, so they are used as written.
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+// Height of the top bar. Taller on a touch screen, where its 44px buttons would otherwise touch both edges.
+:root {
+    --top-h: 46px;
+}
+@media (pointer: coarse) {
+    :root {
+        --top-h: 54px;
+    }
+}
+
 body {
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-feature-settings:
@@ -209,7 +226,7 @@ h1 {
 }
 
 .topbar {
-    height: 46px;
+    height: var(--top-h);
     flex: none;
     display: flex;
     align-items: center;

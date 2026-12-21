@@ -467,7 +467,11 @@ onBeforeUnmount(() => {
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
     flex: 1 1 0;
+    /* `.hd` is also the tables' header-cell class (app.scss), which centers its children: without this the header, tabs and
+       panel shrink to their content and sit centered, and a wide table (History) made the whole page wider than a phone. */
+    align-items: stretch;
 }
 header {
     padding: 10px 16px 8px;
@@ -633,6 +637,18 @@ h3 {
     white-space: pre-wrap;
     word-break: break-word;
     font-size: 12px;
+}
+@media (max-width: 639.98px) {
+    /* the detail page's own header already shows the release's name */
+    .title h2 {
+        display: none;
+    }
+    .tabs {
+        scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar {
+        display: none;
+    }
 }
 @media (pointer: coarse) {
     .btn,

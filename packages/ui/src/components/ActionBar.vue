@@ -372,4 +372,29 @@ function pastTense(a: ActionDef): string {
     font-size: 11px;
     color: var(--text3);
 }
+/* Phone: a sheet at the bottom, where a thumb is, with rows it can hit. */
+@media (max-width: 639.98px) {
+    .back {
+        background: rgba(12, 13, 16, 0.35);
+    }
+    .list {
+        position: fixed;
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        max-height: 70dvh;
+        overflow: auto;
+        padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+        border-radius: 14px 14px 0 0;
+    }
+    .item {
+        min-height: 48px;
+        padding: 6px 12px;
+        font-size: 15px;
+    }
+    .why {
+        font-size: 12px;
+    }
+}
 </style>
