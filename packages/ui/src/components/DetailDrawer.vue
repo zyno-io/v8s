@@ -435,7 +435,7 @@ const TAB_LABEL: Record<DrawerTab, string> = {
 }
 .drawer {
     position: fixed;
-    top: 46px;
+    top: var(--top-h);
     right: 0;
     bottom: 0;
     width: var(--dw, 600px);
@@ -585,8 +585,11 @@ h2 {
 }
 @media (max-width: 899.98px) {
     .drawer {
-        width: 100vw;
+        width: auto;
+        left: 0;
         top: 0;
+        /* with the soft keyboard up, ends at the keyboard: the shell's key row and prompt stay in view */
+        bottom: var(--kb, 0px);
     }
     /* kind and namespace stay on one line next to the Actions button */
     .meta > .small {
@@ -599,6 +602,37 @@ h2 {
         flex: none;
     }
     .grip {
+        display: none;
+    }
+}
+/* A foldable held half open like a book: the list keeps the left half, the detail page takes the right one. */
+@media (min-width: 900px) and (horizontal-viewport-segments: 2) {
+    .drawer {
+        left: env(viewport-segment-left 1 0, 50%);
+        width: auto;
+        max-width: none;
+    }
+    .grip {
+        display: none;
+    }
+}
+/* Short and wide: one header line (name, status, Actions, close); cluster and kind are in the Overview. */
+@media (max-width: 899.98px) and (max-height: 480px) and (orientation: landscape) {
+    header {
+        flex-direction: row-reverse;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px 2px;
+    }
+    .title {
+        flex: 1 1 0;
+    }
+    .meta {
+        flex: none;
+    }
+    .meta > .tag,
+    .meta > .small,
+    .meta > .grow {
         display: none;
     }
 }

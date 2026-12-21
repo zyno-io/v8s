@@ -1043,7 +1043,7 @@ async function main() {
             await ctx.close();
         });
 
-        await step('phone 390x844: lands on Problems with the bottom nav; pods are 72px cards; detail is full screen; logs work', async () => {
+        await step('phone 390x844: lands on Problems; the mark opens the menu; pods are 72px cards; detail is full screen; logs work', async () => {
             const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
             const p = await ctx.newPage();
             const perr: string[] = [];
@@ -1051,9 +1051,10 @@ async function main() {
             await p.goto(stack.url);
             await connectIfAsked(p);
             await p.waitForURL(/\/problems/);
-            await p.getByRole('navigation', { name: 'Main' }).waitFor();
-            for (const n of ['Problems', 'Clusters', 'Search', 'Starred', 'More'])
-                await p.getByRole('navigation', { name: 'Main' }).getByText(n, { exact: true }).waitFor();
+            // No bar along the bottom: the mark opens the menu; clusters, search and the problems count are in the top bar.
+            await p.getByTestId('nav-menu-btn').waitFor();
+            assert.equal(await p.getByRole('navigation', { name: 'Main' }).count(), 0, 'no bottom bar');
+            for (const sel of ['.cluster-btn', '[data-testid=search-btn]', '[data-testid=topbar-problems]']) await p.locator(sel).waitFor();
             await p.screenshot({ path: shot('phone-problems') });
             // The list owns the first screen: one line of title and severity, the search, one row of chips, then cards.
             const card = p.getByTestId('problem-card').first();
@@ -1081,13 +1082,17 @@ async function main() {
             const podTop = (await p.locator('.pcard:not(.sk)').first().boundingBox())?.y ?? 999;
             assert.ok(podTop <= 250, `the first pod card starts in the top 250px (${podTop})`);
             await p.screenshot({ path: shot('phone-pods') });
-            // The More sheet lists the resource types (its nav must not collapse to nothing).
-            await p.getByRole('navigation', { name: 'Main' }).getByText('More', { exact: true }).click();
-            const sheetLink = p.getByTestId('bottom-sheet').getByRole('link', { name: /^Deployments/ });
+            // The menu lists the resource types (its nav must not collapse to nothing).
+            await p.getByTestId('nav-menu-btn').click();
+            const sheetLink = p.getByTestId('nav-menu').getByRole('link', { name: /^Deployments/ });
             await sheetLink.waitFor();
-            assert.ok(((await sheetLink.boundingBox())?.height ?? 0) > 20, 'the More sheet lists resource types');
+            assert.ok(((await sheetLink.boundingBox())?.height ?? 0) > 20, 'the menu lists resource types');
+            await p
+                .getByTestId('nav-menu')
+                .getByRole('link', { name: /^Problems/ })
+                .waitFor();
             await p.keyboard.press('Escape');
-            await p.getByTestId('bottom-sheet').waitFor({ state: 'hidden' });
+            await p.getByTestId('nav-menu').waitFor({ state: 'hidden' });
             await p.locator('.pcard:not(.sk)').first().click();
             const drawer = p.getByTestId('drawer');
             await drawer.waitFor();
@@ -1099,6 +1104,108 @@ async function main() {
             await p.locator('.lrow').first().waitFor({ timeout: 20000 });
             await p.screenshot({ path: shot('phone-logs') });
             assert.deepEqual(perr, [], 'no page errors on the phone');
+            await ctx.close();
+        });
+
+        await step('installed app: opens without a network from the service worker, and comes back when the network does', async () => {
+            const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+            const p = await ctx.newPage();
+            await p.goto(stack.url);
+            await connectIfAsked(p);
+            await p.waitForURL(/\/problems/);
+            await p.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+            // the worker took control after the first load; a second load puts the page and its bundles in its cache
+            await p.reload();
+            await p.locator('.pcard:not(.sk)').first().waitFor({ timeout: 20000 });
+            const cached = await p.evaluate(async () => (await (await caches.open('v8s-shell-1')).keys()).map(r => new URL(r.url).pathname));
+            assert.ok(
+                cached.includes('/') && cached.some(k => k.startsWith('/assets/') && k.endsWith('.js')),
+                `page and bundles are cached (${cached.length})`
+            );
+            assert.ok(!cached.some(k => k.startsWith('/api') || k.startsWith('/ws')), 'nothing from the agent is cached');
+            await ctx.setOffline(true);
+            await p.reload();
+            // the app itself, not the browser's error page: it says it cannot reach the agent
+            await p.locator('[data-testid=agent-unreachable], [data-testid=agent-reconnecting], .splash').first().waitFor({ timeout: 20000 });
+            await p.screenshot({ path: shot('offline-launch') });
+            await ctx.setOffline(false);
+            await p.reload();
+            await p.locator('.pcard:not(.sk)').first().waitFor({ timeout: 20000 });
+            await ctx.close();
+        });
+
+        // Safari's viewport on a foldable iPhone (WebKit's published figures) and on ordinary iPhones held sideways.
+        await step('foldable and landscape: every pose below 900px has the menu, a usable list and a full-screen detail page', async () => {
+            const ctx = await browser.newContext({ viewport: { width: 382, height: 580 }, hasTouch: true, isMobile: true });
+            const p = await ctx.newPage();
+            const perr: string[] = [];
+            p.on('pageerror', e => perr.push(e.message));
+            await p.goto(stack.url);
+            await connectIfAsked(p);
+            await p.waitForURL(/\/problems/);
+            const poses: [string, number, number, 'menu' | 'sidebar'][] = [
+                ['outer portrait', 382, 580, 'menu'],
+                ['outer landscape', 594, 368, 'menu'],
+                ['inner portrait', 669, 867, 'menu'],
+                ['inner landscape', 951, 585, 'sidebar'],
+                ['two windows', 385, 571, 'menu'],
+                ['iPhone landscape', 852, 393, 'menu']
+            ];
+            for (const [name, w, h, kind] of poses) {
+                await p.setViewportSize({ width: w, height: h });
+                for (const path of ['/problems', '/pods']) {
+                    await p.goto(`http://127.0.0.1:${stack.previewPort}${path}`);
+                    await p.locator('.pcard:not(.sk), .scroller .row:not(.sk)').first().waitFor({ timeout: 20000 });
+                    const m = await p.evaluate(() => {
+                        const r = document.querySelector('.table-card')!.getBoundingClientRect();
+                        return { sx: document.documentElement.scrollWidth > innerWidth, bottom: r.bottom, h: r.height };
+                    });
+                    assert.equal(m.sx, false, `${name} ${path}: no sideways page scroll`);
+                    assert.ok(m.h >= 180, `${name} ${path}: the list has room (${Math.round(m.h)}px of ${h})`);
+                    assert.ok(m.bottom > h - 24, `${name} ${path}: the list runs to the bottom of the screen (${Math.round(m.bottom)} of ${h})`);
+                }
+                const btn = p.getByTestId('nav-menu-btn');
+                if (kind === 'sidebar') assert.equal(await btn.count(), 0, `${name}: the sidebar is the navigation`);
+                else {
+                    await btn.click();
+                    const menu = p.getByTestId('nav-menu');
+                    await menu.getByRole('link', { name: /^Problems/ }).waitFor();
+                    const mb = (await menu.boundingBox())!;
+                    assert.ok(
+                        mb.x >= 0 && mb.x + mb.width <= w && mb.y + mb.height <= h,
+                        `${name}: the menu fits the screen (${JSON.stringify(mb)})`
+                    );
+                    await btn.click();
+                    await menu.waitFor({ state: 'hidden' });
+                }
+                await p.locator('.pcard:not(.sk), .scroller .row:not(.sk)').first().click();
+                const d = (await p.getByTestId('drawer').boundingBox())!;
+                if (kind === 'menu')
+                    assert.ok(
+                        d.x === 0 && d.width === w && d.y + d.height === h,
+                        `${name}: the detail page is the whole screen (${JSON.stringify(d)})`
+                    );
+                await p.screenshot({ path: shot(`pose-${name.replace(/ /g, '-')}`) });
+                // folding or turning the phone keeps the page that is open
+                assert.match(p.url(), /[?&]n=/, `${name}: the detail page is in the URL`);
+                await p.getByTestId('drawer-close').click();
+            }
+            // fold and unfold with a detail page open
+            await p.setViewportSize({ width: 382, height: 580 });
+            await p.locator('.pcard:not(.sk)').first().click();
+            await p.getByTestId('drawer').getByRole('tab', { name: 'Logs' }).click();
+            await p.locator('.lrow').first().waitFor({ timeout: 20000 });
+            for (const [w, h] of [
+                [669, 867],
+                [951, 585],
+                [382, 580],
+                [594, 368]
+            ] as const) {
+                await p.setViewportSize({ width: w, height: h });
+                await p.locator('.lrow').first().waitFor();
+                assert.ok(await p.getByTestId('logs-pane').isVisible(), `logs stay open at ${w}x${h}`);
+            }
+            assert.deepEqual(perr, [], 'no page errors across the poses');
             await ctx.close();
         });
 

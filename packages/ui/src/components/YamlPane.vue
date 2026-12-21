@@ -13,6 +13,7 @@ import { callMutating, errorText, isCancelled, newWriteDecision, runAs } from '@
 import { GITOPS_LABEL } from '@/lib/overview.ts';
 import { PRETTY_MAX, prettyKind, prettyYaml } from '@/lib/pretty-yaml.ts';
 import { KEY_YAML_PRETTY, KEY_YAML_SECRET_DECODED, KEY_YAML_WRAP, readFlag, readFlagDefaultOn, writeFlag } from '@/lib/remember.ts';
+import { isPhone } from '@/lib/viewport.ts';
 import { useUiStore } from '@/stores/ui.ts';
 
 // CodeMirror and the diff view are lazy chunks: nothing here loads until the YAML tab is opened.
@@ -35,7 +36,8 @@ const LARGE = 1024 * 1024;
 const tooLarge = computed(() => props.payload.yaml.length > LARGE);
 
 // ---- display options, remembered per browser ----
-const wrap = ref(readFlag(KEY_YAML_WRAP));
+// A phone wraps unless told otherwise: a cut-off value there means scrolling every line sideways.
+const wrap = ref(isPhone.value ? readFlagDefaultOn(KEY_YAML_WRAP) : readFlag(KEY_YAML_WRAP));
 const pretty = ref(readFlag(KEY_YAML_PRETTY));
 // Secrets have their own toggle, "Decoded" (values as text), which is on by default.
 const decoded = ref(readFlagDefaultOn(KEY_YAML_SECRET_DECODED));
@@ -397,7 +399,7 @@ defineExpose({ startEdit, reloadLive, mode });
                 <template v-else>
                     <slot v-if="mode !== 'review'" name="status"></slot>
                     <span class="tag warning">editing</span>
-                    <span class="muted small">opened at <span class="mono">{{ openedRV }}</span></span>
+                    <span class="muted small openedat">opened at <span class="mono">{{ openedRV }}</span></span>
                     <span v-if="prettyOn && kind === 'configmap'" class="muted small" data-testid="edit-hint">Editing the raw YAML</span>
                     <span v-else-if="decodedEdit" class="muted small" data-testid="edit-hint">Editing decoded values</span>
                     <div class="grow"></div>
@@ -563,5 +565,11 @@ defineExpose({ startEdit, reloadLive, mode });
     margin-top: 8px;
     align-items: center;
     flex-wrap: wrap;
+}
+/* Phone: Wrap, Discard and Review changes fit one line. */
+@media (max-width: 639.98px) {
+    .openedat {
+        display: none;
+    }
 }
 </style>

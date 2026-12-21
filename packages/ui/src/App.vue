@@ -2,11 +2,11 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
-import BottomNav from './components/BottomNav.vue';
 import ClusterSelector from './components/ClusterSelector.vue';
 import CommandBar from './components/CommandBar.vue';
 import DialogHost from './components/DialogHost.vue';
 import DrainHost from './components/DrainHost.vue';
+import NavMenu from './components/NavMenu.vue';
 import NodeShellHost from './components/NodeShellHost.vue';
 import PortForwardHost from './components/PortForwardHost.vue';
 import ShortcutsOverlay from './components/ShortcutsOverlay.vue';
@@ -142,7 +142,7 @@ onBeforeUnmount(() => uninstall?.());
                 <CommandBar />
             </div>
         </div>
-        <BottomNav />
+        <NavMenu />
         <ClusterSelector />
         <ShortcutsOverlay />
         <DetailDrawer v-if="drawerOpen" />

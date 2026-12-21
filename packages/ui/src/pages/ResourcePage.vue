@@ -20,7 +20,7 @@ import { useResourceView } from '@/lib/resource-view.ts';
 import { PODS_GVR } from '@/lib/route.ts';
 import { keyAction } from '@/lib/row-keys.ts';
 import { decorFor } from '@/lib/table-decor.ts';
-import { isPhone, usePageVisible } from '@/lib/viewport.ts';
+import { isPhone, isShort as compact, usePageVisible } from '@/lib/viewport.ts';
 import { useVpaIndex, vpaWantKey } from '@/lib/vpa-status.ts';
 import { useClustersStore } from '@/stores/clusters.ts';
 import { useSettingsStore } from '@/stores/settings.ts';
@@ -234,6 +234,14 @@ function resetLayout() {
     void settings.saveLayout(props.gvr, {}).catch(() => {});
 }
 const colsOpen = ref(false);
+const clOpen = ref(false);
+/** The worst state amongst the selected clusters, for the one dot on the clusters button. */
+const worst = computed(() => {
+    const tones = syncTags.value.map(t => t.tone);
+    if (tones.includes('danger')) return { color: 'var(--danger)', label: 'at least one is unreachable or needs sign-in' };
+    if (tones.includes('warning') || metricTags.value.length) return { color: 'var(--warning)', label: 'not all are synced and normal' };
+    return { color: 'var(--success)', label: 'all synced' };
+});
 
 function star() {
     void settings.toggleStarred(props.gvr).catch(e => ui.toast('danger', String(e)));
@@ -242,7 +250,8 @@ function star() {
 
 <template>
     <main class="page">
-        <div class="head">
+        <!-- Short and wide (a phone on its side): no title line; the filter's placeholder names the type. -->
+        <div v-if="!compact" class="head">
             <h1>{{ title }}</h1>
             <button
                 class="btn ghost sm starbtn"
@@ -267,19 +276,44 @@ function star() {
             </button>
             <span class="muted summary">{{ summary }}</span>
             <div class="grow"></div>
-            <span v-for="t in metricTags" :key="'m' + t.id" class="tag sync warning" :title="t.title" data-testid="metrics-tag">{{ t.text }}</span>
-            <ClusterElevateMenu
-                v-for="t in syncTags"
-                :id="t.id"
-                :key="t.id"
-                class="tag sync"
-                :class="t.tone"
-                :title="t.title"
-                :data-testid="t.elevated ? 'elevated-tag' : `sync-${t.id}`"
-                :aria-busy="t.busy || undefined"
-                ><BusySpinner v-if="t.busy" /><span v-else class="dot" :style="{ background: t.color }"></span>{{ t.name }}
-                {{ t.text }}</ClusterElevateMenu
-            >
+            <!-- The selected clusters as one button: how many, and a dot in the color of the worst state. The list drops down. -->
+            <div v-if="syncTags.length" class="clwrap" @keydown.esc.stop="clOpen && (clOpen = false)">
+                <button
+                    class="btn sm clbtn"
+                    type="button"
+                    :aria-expanded="clOpen"
+                    aria-haspopup="dialog"
+                    :aria-label="`${syncTags.length} cluster${syncTags.length === 1 ? '' : 's'}: ${worst.label}`"
+                    :title="`${syncTags.length} cluster${syncTags.length === 1 ? '' : 's'}: ${worst.label}`"
+                    data-testid="clusters-status"
+                    @click="clOpen = !clOpen"
+                >
+                    <span class="dot" :style="{ background: worst.color }"></span>{{ syncTags.length }}
+                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M4 6l4 4 4-4" />
+                    </svg>
+                </button>
+                <template v-if="clOpen">
+                    <div class="back" @mousedown="clOpen = false"></div>
+                    <div class="floating clmenu" role="dialog" aria-label="Clusters" data-testid="clusters-status-menu">
+                        <span v-for="t in metricTags" :key="'m' + t.id" class="tag sync warning" :title="t.title" data-testid="metrics-tag">{{
+                            t.text
+                        }}</span>
+                        <ClusterElevateMenu
+                            v-for="t in syncTags"
+                            :id="t.id"
+                            :key="t.id"
+                            class="tag sync"
+                            :class="t.tone"
+                            :title="t.title"
+                            :data-testid="t.elevated ? 'elevated-tag' : `sync-${t.id}`"
+                            :aria-busy="t.busy || undefined"
+                            ><BusySpinner v-if="t.busy" /><span v-else class="dot" :style="{ background: t.color }"></span>{{ t.name }}
+                            {{ t.text }}</ClusterElevateMenu
+                        >
+                    </div>
+                </template>
+            </div>
             <div class="colwrap opt" @keydown.esc.stop="colsOpen && (colsOpen = false)">
                 <button class="btn" type="button" :aria-expanded="colsOpen" aria-haspopup="dialog" @click="colsOpen = !colsOpen">Columns</button>
                 <template v-if="colsOpen">
@@ -311,7 +345,7 @@ function star() {
                     id="pods-filter"
                     v-model="state.text"
                     type="search"
-                    :placeholder="kind?.ips ? 'Filter by name or IP' : 'Filter by name'"
+                    :placeholder="`Filter ${compact ? title.toLowerCase() + ' ' : ''}by name${kind?.ips ? ' or IP' : ''}`"
                     :aria-label="`Filter ${title.toLowerCase()}`"
                     autocomplete="off"
                     spellcheck="false"
@@ -472,8 +506,33 @@ h1 {
     gap: 10px;
     align-items: center;
 }
-.colwrap {
+.colwrap,
+.clwrap {
     position: relative;
+}
+.clbtn {
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+}
+.clmenu {
+    position: absolute;
+    z-index: 21;
+    right: 0;
+    top: calc(100% + 4px);
+    /* as wide as its longest chip: the button it hangs from is far narrower than the names */
+    width: max-content;
+    max-width: min(360px, calc(100vw - 24px));
+    max-height: min(420px, 60dvh);
+    overflow: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+.clmenu :deep(.sync) {
+    max-width: 100%;
+    flex: none;
 }
 .back {
     position: fixed;
@@ -514,7 +573,6 @@ h1 {
     padding-top: 4px;
 }
 @media (max-width: 899.98px) {
-    .sync,
     .opt {
         display: none;
     }
