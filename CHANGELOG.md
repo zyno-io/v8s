@@ -42,6 +42,8 @@ release notes when the tag has no annotation.
 
 ### Fixed
 
+- iPhone and iPad: text is no longer enlarged by the browser on wide layouts (YAML and the shell's status line came out
+  far larger than the rest of the page).
 - Installed on an iPhone or iPad home screen, **Download** in the logs replaced the app with the file and left no way
   back. It is not offered there; open v8s in Safari to download a log.
 - Between 640 and 900 px wide (an open iPhone Duo or a small tablet in portrait, most iPhones on their side) there was no
