@@ -27,19 +27,39 @@ mqShort?.addEventListener('change', e => {
 
 // --kb: how much of the bottom of the window the soft keyboard covers. iOS does not resize the page for the keyboard, so
 // anything fixed to the bottom edge (the detail page, a docked shell) would end underneath it.
+// Only while something editable has focus: there is no keyboard otherwise, and right after a rotation or a fold the visual
+// viewport and innerHeight briefly disagree by hundreds of pixels, which must not be read as a keyboard.
 const vv = typeof window !== 'undefined' ? window.visualViewport : null;
 if (vv) {
     let last = 0;
+    const editing = () => {
+        const a = document.activeElement as HTMLElement | null;
+        return (
+            !!a &&
+            (a.isContentEditable ||
+                a.tagName === 'TEXTAREA' ||
+                (a.tagName === 'INPUT' && !/^(checkbox|radio|button|range)$/.test((a as HTMLInputElement).type)))
+        );
+    };
     const sync = () => {
-        const cover = vv.scale > 1.01 ? 0 : Math.round(window.innerHeight - vv.height - vv.offsetTop);
-        const kb = cover > 80 ? cover : 0;
+        const cover = vv.scale > 1.01 || !editing() ? 0 : Math.round(window.innerHeight - vv.height - vv.offsetTop);
+        // more than two thirds of the window is not a keyboard
+        const kb = cover > 80 && cover < window.innerHeight * 0.67 ? cover : 0;
         if (kb === last) return;
         last = kb;
         document.documentElement.style.setProperty('--kb', `${kb}px`);
     };
     vv.addEventListener('resize', sync);
     vv.addEventListener('scroll', sync);
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+    document.addEventListener('focusin', sync);
+    document.addEventListener('focusout', () => setTimeout(sync, 0));
 }
+
+/** True in an app installed to an iPhone or iPad home screen. A file download there replaces the app's only page with the
+ *  file, and there is no way back. */
+export const isIosApp = typeof navigator !== 'undefined' && (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 export const ROW_H_DESKTOP = 32;
 export const ROW_H_PHONE = 72;

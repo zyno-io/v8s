@@ -37,8 +37,13 @@ release notes when the tag has no annotation.
   a small service worker lets the installed app open with no network: it then shows "can't reach the agent" with Retry
   instead of the browser's error page. The worker never answers for the agent and keeps no cluster data.
 
+- Cluster selector: **New group** appears only while groups are being managed (**Manage groups** at the bottom until a
+  group exists, **Manage** next to the groups after), and Cancel and Connect always share a line.
+
 ### Fixed
 
+- Installed on an iPhone or iPad home screen, **Download** in the logs replaced the app with the file and left no way
+  back. It is not offered there; open v8s in Safari to download a log.
 - Between 640 and 900 px wide (an open iPhone Duo or a small tablet in portrait, most iPhones on their side) there was no
   navigation at all: the sidebar is hidden below 900 px and the bottom bar only appeared below 640 px. The menu under
   the **v** mark covers everything below 900 px, and Problems keeps its grouping and order controls there.

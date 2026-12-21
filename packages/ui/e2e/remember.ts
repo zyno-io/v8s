@@ -70,7 +70,9 @@ async function main() {
                 await dialogOf(page).getByText('remembered from last time').waitFor();
             });
 
-            await step('+ New group focuses the name field; a click elsewhere cancels it', async () => {
+            await step('New group is behind Manage groups; it focuses the name field; a click elsewhere cancels it', async () => {
+                assert.equal(await dialogOf(page).getByRole('button', { name: '+ New group' }).count(), 0, 'no New group until groups are managed');
+                await dialogOf(page).getByTestId('manage-groups-foot').click();
                 await dialogOf(page).getByRole('button', { name: '+ New group' }).click();
                 const field = dialogOf(page).getByLabel('New group name');
                 assert.ok(await field.evaluate(el => el === document.activeElement), 'name field is focused');
@@ -146,7 +148,7 @@ async function main() {
                 await page.locator('.cluster-btn').click();
                 const d = dialogOf(page);
                 await d.waitFor();
-                await d.getByRole('button', { name: 'Manage' }).click();
+                await d.getByTestId('manage-groups').click();
                 await d.getByRole('button', { name: 'Rename' }).first().click();
                 await d.getByLabel('Rename duo').fill('pair');
                 await d.getByLabel('Rename duo').press('Enter');
