@@ -8,10 +8,18 @@ mq?.addEventListener('change', e => {
     isPhone.value = e.matches;
 });
 
+const mqNarrow = typeof matchMedia === 'function' ? matchMedia('(max-width: 899.98px)') : null;
+
+/** True below 900px, where the sidebar is hidden and the brand mark opens the navigation menu (NavMenu). */
+export const isNarrow = shallowRef(mqNarrow?.matches ?? false);
+mqNarrow?.addEventListener('change', e => {
+    isNarrow.value = e.matches;
+});
+
 const mqShort = typeof matchMedia === 'function' ? matchMedia('(max-width: 899.98px) and (max-height: 480px) and (orientation: landscape)') : null;
 
-/** True on a short, wide touch layout (a phone on its side, a folded foldable in landscape): the navigation is a rail on the
- *  left (BottomNav) and pages drop their title line. Same query as the rail's CSS. */
+/** True on a short, wide screen below the sidebar's width (a phone on its side, a folded foldable in landscape): pages drop
+ *  their title line to leave the height to rows. */
 export const isShort = shallowRef(mqShort?.matches ?? false);
 mqShort?.addEventListener('change', e => {
     isShort.value = e.matches;

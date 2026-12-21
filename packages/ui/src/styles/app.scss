@@ -13,22 +13,13 @@ body,
     margin: 0;
 }
 
-// Room the touch navigation takes: a bar along the bottom below 900px (the sidebar is hidden there), or a rail on the left
-// when the screen is also short and wide (a phone on its side, a folded foldable in landscape). Anything fixed to the
-// viewport (detail page, sheets) stays clear of it through these.
+// Height of the top bar. Taller on a touch screen, where its 44px buttons would otherwise touch both edges.
 :root {
-    --nav-b: 0px;
-    --nav-l: 0px;
+    --top-h: 46px;
 }
-@media (max-width: 899.98px) {
+@media (pointer: coarse) {
     :root {
-        --nav-b: calc(56px + env(safe-area-inset-bottom, 0px));
-    }
-}
-@media (max-width: 899.98px) and (max-height: 480px) and (orientation: landscape) {
-    :root {
-        --nav-b: 0px;
-        --nav-l: calc(56px + env(safe-area-inset-left, 0px));
+        --top-h: 54px;
     }
 }
 
@@ -228,7 +219,7 @@ h1 {
 }
 
 .topbar {
-    height: 46px;
+    height: var(--top-h);
     flex: none;
     display: flex;
     align-items: center;

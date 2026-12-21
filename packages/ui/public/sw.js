@@ -27,12 +27,14 @@ async function put(key, res) {
     for (const k of assets.slice(0, Math.max(0, assets.length - MAX_ASSETS))) await c.delete(k);
 }
 
-async function page(req) {
+// Cache writes never hold up the response: they run after it, kept alive by waitUntil.
+async function page(e) {
+    const req = e.request;
     try {
         const res = await fetch(req);
         // Only the app page itself: a redirect (to sign-in) or an error is passed through untouched and not kept.
         if (res.ok && res.type === 'basic' && !res.redirected && (res.headers.get('content-type') || '').includes('text/html'))
-            await put(SHELL, res.clone());
+            e.waitUntil(put(SHELL, res.clone()));
         return res;
     } catch (err) {
         const cached = await caches.match(SHELL);
@@ -41,11 +43,12 @@ async function page(req) {
     }
 }
 
-async function asset(req) {
+async function asset(e) {
+    const req = e.request;
     const cached = await caches.match(req);
     if (cached) return cached;
     const res = await fetch(req);
-    if (res.ok && res.type === 'basic') await put(req, res.clone());
+    if (res.ok && res.type === 'basic') e.waitUntil(put(req, res.clone()));
     return res;
 }
 
@@ -54,7 +57,7 @@ self.addEventListener('fetch', e => {
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
-    if (req.mode === 'navigate') e.respondWith(page(req));
+    if (req.mode === 'navigate') e.respondWith(page(e));
     // content-hashed by the build, so a cached copy is always the right one
-    else if (url.pathname.includes('/assets/')) e.respondWith(asset(req));
+    else if (url.pathname.includes('/assets/')) e.respondWith(asset(e));
 });

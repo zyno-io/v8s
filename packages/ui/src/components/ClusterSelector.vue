@@ -323,7 +323,7 @@ const suggestions = computed(() =>
 .panel {
     position: fixed;
     z-index: 41;
-    top: 52px;
+    top: calc(var(--top-h) + 6px);
     left: 92px;
     width: min(580px, calc(100vw - 16px));
     max-height: calc(100vh - 68px);
@@ -538,11 +538,11 @@ const suggestions = computed(() =>
 }
 @media (max-width: 639.98px) {
     .panel {
-        left: calc(8px + var(--nav-l));
-        top: 52px;
+        left: 8px;
+        top: calc(var(--top-h) + 6px);
         width: auto;
         right: 8px;
-        max-height: calc(100dvh - 60px - var(--nav-b));
+        max-height: calc(100dvh - var(--top-h) - 14px);
     }
 }
 /* a mouse-and-keyboard hint */

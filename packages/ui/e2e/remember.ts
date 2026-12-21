@@ -59,8 +59,11 @@ async function main() {
                 const sel = JSON.parse((await stored(page, 'v8s:selection'))!) as { ids: string[] };
                 assert.deepEqual([...sel.ids].sort(), [...names].sort());
                 // The agent keeps its selection per process: restart it so the reload starts with nothing connected (localStorage must supply the pre-check).
+                // No page may be open across the restart: an open one reconnects by itself and restores its clusters, and whether
+                // that lands before the reload is a race.
+                await page.goto('about:blank');
                 await stack.restartAgent();
-                await page.reload();
+                await page.goto(stack.url);
                 await dialogOf(page).waitFor({ timeout: 20000 });
                 assert.deepEqual(await checkedIdx(page), [0, 2]);
                 assert.equal(await page.locator('.scroller .row:not(.sk)').count(), 0);

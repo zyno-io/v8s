@@ -161,10 +161,10 @@ ul {
     }
     .menu {
         position: fixed;
-        left: var(--nav-l) !important;
+        left: 0 !important;
         right: 0;
         top: auto;
-        bottom: var(--nav-b);
+        bottom: 0;
         width: auto !important;
         max-width: none;
         padding: 12px;

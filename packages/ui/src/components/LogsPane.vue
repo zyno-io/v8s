@@ -338,7 +338,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
     flex-direction: column;
     gap: 8px;
     /* The viewer is size-contained, so the pane needs a definite height; a parent can override it. */
-    height: calc(100dvh - 230px - var(--nav-b));
+    height: calc(100dvh - 230px);
     min-height: 320px;
 }
 /* Groups don't wrap internally, so the toolbar wraps whole groups and never strands one button. */
@@ -406,7 +406,7 @@ const waiting = computed(() => isPod.value && !props.parsed && !handle.value && 
 }
 @media (max-width: 639.98px) {
     .logs {
-        height: calc(100dvh - 190px - var(--nav-b));
+        height: calc(100dvh - 190px);
     }
     .bar {
         flex-direction: column;
