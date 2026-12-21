@@ -59,7 +59,7 @@ Fake options (`rbac=1`, `lograte=`, `metrics=0`, …) and what the fake world co
 UI work and the UI e2e/perf suites need no real cluster.
 
 CI (`.github/workflows/ci.yml`) runs exactly: go vet, go test -race, bench smoke, lint, oxfmt check, typecheck, client and
-UI vitest, UI build, docs build. Lefthook pre-commit runs oxlint --fix and oxfmt on staged files.
+UI vitest, UI build, docs build, the UI e2e flows (`test:e2e`) and the perf A/B. Lefthook pre-commit runs oxlint --fix and oxfmt on staged files.
 
 The marketing site (v8s.io) is a separate Astro project in `sites/www/`, npm (not Yarn), Node 24, outside the Yarn
 workspaces and ignored by the root oxlint/oxfmt (own 2-space style). `.github/workflows/www.yml` deploys it to ZynoHosting
