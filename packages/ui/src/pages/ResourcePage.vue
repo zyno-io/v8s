@@ -243,6 +243,42 @@ const worst = computed(() => {
     return { color: 'var(--success)', label: 'all synced' };
 });
 
+// The cluster chips sit in the title line when they fit there; otherwise (a phone, or many clusters) the one button stands in.
+// .clfit takes the line's leftover width whatever it holds (flex-basis 0, or the button's width when collapsed), so swapping
+// chips and button never changes the width it is measured against. Collapsed, the chips stay rendered but hidden at their row
+// width, so the observer sees when they would fit again.
+const h1El = ref<HTMLElement | null>(null);
+const fitEl = ref<HTMLElement | null>(null);
+const tagsEl = ref<HTMLElement | null>(null);
+const clCollapsed = ref(false);
+function measureClusters() {
+    const fit = fitEl.value;
+    const tags = tagsEl.value;
+    // open, the chips are a column in the dropdown: keep the button until it closes (closing resizes them and re-measures)
+    if (!fit || !tags || !h1El.value || clOpen.value) return;
+    const f = fit.getBoundingClientRect();
+    const h = h1El.value.getBoundingClientRect();
+    // only beside the title: a button that wrapped below it has a whole line, which the chips would not get
+    const onTitleLine = f.top < h.bottom && h.top < f.bottom;
+    clCollapsed.value = !onTitleLine || tags.getBoundingClientRect().width > f.width + 0.5;
+}
+const clRo = typeof ResizeObserver === 'function' ? new ResizeObserver(measureClusters) : null;
+watch(
+    [fitEl, tagsEl],
+    ([f, t]) => {
+        clRo?.disconnect();
+        if (f) clRo?.observe(f);
+        if (t) clRo?.observe(t);
+    },
+    { flush: 'post' }
+);
+onBeforeUnmount(() => clRo?.disconnect());
+function onClustersEsc(e: KeyboardEvent) {
+    if (!clOpen.value) return;
+    e.stopPropagation();
+    clOpen.value = false;
+}
+
 function star() {
     void settings.toggleStarred(props.gvr).catch(e => ui.toast('danger', String(e)));
 }
@@ -252,7 +288,7 @@ function star() {
     <main class="page">
         <!-- Short and wide (a phone on its side): no title line; the filter's placeholder names the type. -->
         <div v-if="!compact" class="head">
-            <h1>{{ title }}</h1>
+            <h1 ref="h1El">{{ title }}</h1>
             <button
                 class="btn ghost sm starbtn"
                 type="button"
@@ -275,44 +311,53 @@ function star() {
                 </svg>
             </button>
             <span class="muted summary">{{ summary }}</span>
-            <div class="grow"></div>
-            <!-- The selected clusters as one button: how many, and a dot in the color of the worst state. The list drops down. -->
-            <div v-if="syncTags.length" class="clwrap" @keydown.esc.stop="clOpen && (clOpen = false)">
-                <button
-                    class="btn sm clbtn"
-                    type="button"
-                    :aria-expanded="clOpen"
-                    aria-haspopup="dialog"
-                    :aria-label="`${syncTags.length} cluster${syncTags.length === 1 ? '' : 's'}: ${worst.label}`"
-                    :title="`${syncTags.length} cluster${syncTags.length === 1 ? '' : 's'}: ${worst.label}`"
-                    data-testid="clusters-status"
-                    @click="clOpen = !clOpen"
-                >
-                    <span class="dot" :style="{ background: worst.color }"></span>{{ syncTags.length }}
-                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                        <path d="M4 6l4 4 4-4" />
-                    </svg>
-                </button>
-                <template v-if="clOpen">
-                    <div class="back" @mousedown="clOpen = false"></div>
-                    <div class="floating clmenu" role="dialog" aria-label="Clusters" data-testid="clusters-status-menu">
-                        <span v-for="t in metricTags" :key="'m' + t.id" class="tag sync warning" :title="t.title" data-testid="metrics-tag">{{
-                            t.text
-                        }}</span>
-                        <ClusterElevateMenu
-                            v-for="t in syncTags"
-                            :id="t.id"
-                            :key="t.id"
-                            class="tag sync"
-                            :class="t.tone"
-                            :title="t.title"
-                            :data-testid="t.elevated ? 'elevated-tag' : `sync-${t.id}`"
-                            :aria-busy="t.busy || undefined"
-                            ><BusySpinner v-if="t.busy" /><span v-else class="dot" :style="{ background: t.color }"></span>{{ t.name }}
-                            {{ t.text }}</ClusterElevateMenu
-                        >
-                    </div>
+            <div v-if="!syncTags.length" class="grow"></div>
+            <!-- The selected clusters' chips, in this line when they fit. When not, one button: how many, and a dot in the color of
+                 the worst state; the chips drop down from it. -->
+            <div v-if="syncTags.length" ref="fitEl" class="clfit" :class="{ collapsed: clCollapsed }" @keydown.esc="onClustersEsc">
+                <template v-if="clCollapsed">
+                    <button
+                        class="btn sm clbtn"
+                        type="button"
+                        :aria-expanded="clOpen"
+                        aria-haspopup="dialog"
+                        :aria-label="`${syncTags.length} cluster${syncTags.length === 1 ? '' : 's'}: ${worst.label}`"
+                        :title="`${syncTags.length} cluster${syncTags.length === 1 ? '' : 's'}: ${worst.label}`"
+                        data-testid="clusters-status"
+                        @click="clOpen = !clOpen"
+                    >
+                        <span class="dot" :style="{ background: worst.color }"></span>{{ syncTags.length }}
+                        <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M4 6l4 4 4-4" />
+                        </svg>
+                    </button>
+                    <div v-if="clOpen" class="back" @mousedown="clOpen = false"></div>
                 </template>
+                <!-- One set of chips: inline, the dropdown, or hidden at its row width (measured) while collapsed and closed. -->
+                <div
+                    ref="tagsEl"
+                    class="cltags"
+                    :class="clCollapsed ? (clOpen ? 'floating clmenu' : 'clmeasure') : ''"
+                    :role="clCollapsed && clOpen ? 'dialog' : undefined"
+                    :aria-label="clCollapsed && clOpen ? 'Clusters' : undefined"
+                    data-testid="clusters-status-menu"
+                >
+                    <span v-for="t in metricTags" :key="'m' + t.id" class="tag sync warning" :title="t.title" data-testid="metrics-tag">{{
+                        t.text
+                    }}</span>
+                    <ClusterElevateMenu
+                        v-for="t in syncTags"
+                        :id="t.id"
+                        :key="t.id"
+                        class="tag sync"
+                        :class="t.tone"
+                        :title="t.title"
+                        :data-testid="t.elevated ? 'elevated-tag' : `sync-${t.id}`"
+                        :aria-busy="t.busy || undefined"
+                        ><BusySpinner v-if="t.busy" /><span v-else class="dot" :style="{ background: t.color }"></span>{{ t.name }}
+                        {{ t.text }}</ClusterElevateMenu
+                    >
+                </div>
             </div>
             <div class="colwrap opt" @keydown.esc.stop="colsOpen && (colsOpen = false)">
                 <button class="btn" type="button" :aria-expanded="colsOpen" aria-haspopup="dialog" @click="colsOpen = !colsOpen">Columns</button>
@@ -506,13 +551,41 @@ h1 {
     gap: 10px;
     align-items: center;
 }
-.colwrap,
-.clwrap {
+.colwrap {
     position: relative;
+}
+.clfit {
+    flex: 1 1 0;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+/* collapsed it is at least the button's width, so a title line with no room for the button wraps it instead of overlapping */
+.clfit.collapsed {
+    flex: 1 0 auto;
 }
 .clbtn {
     gap: 6px;
     font-variant-numeric: tabular-nums;
+}
+.cltags {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+.cltags :deep(.sync) {
+    flex: none;
+}
+.clmeasure {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: max-content;
+    visibility: hidden;
+    pointer-events: none;
 }
 .clmenu {
     position: absolute;

@@ -5,6 +5,12 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Changed
+
+- Resource lists: the per-cluster chips are back in the title line whenever they fit on it, as before 0.16.0. The
+  clusters button (the count, a dot in the worst state's color, the chips in its dropdown) now stands in only when they
+  do not fit: on a phone, or with more clusters than the line holds.
+
 ## 0.16.0 — 2026-12-20
 
 ### Changed

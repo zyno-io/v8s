@@ -22,7 +22,7 @@ async function step<T>(name: string, fn: () => Promise<T>): Promise<T> {
 
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Choose clusters' });
 const rows = (page: Page) => page.locator('.scroller .row:not(.sk)');
-/** The per-cluster chips live in the clusters dropdown at the right of the page head. */
+/** The per-cluster chips are in the page head's title line, or, when they do not fit there, in the clusters dropdown. */
 async function openClusters(page: Page) {
     if (!(await page.getByTestId('clusters-status-menu').isVisible())) await page.getByTestId('clusters-status').click();
 }
