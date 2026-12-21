@@ -5,6 +5,12 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+### Fixed
+
+- Logs and network flows: pressing **End** (or **Follow**) right after scrolling up did not always follow again. The
+  browser was still animating the scroll up and its last steps were read as a new scroll away from the bottom. For a
+  moment after you resume, such leftover movement is overridden instead.
+
 ## 0.15.0 — 2026-12-17
 
 ### Added

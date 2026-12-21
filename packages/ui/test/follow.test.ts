@@ -122,3 +122,35 @@ describe('FollowTracker keys', () => {
         expect(ft.onKey(box(300), 'ArrowDown', false, false, ROW)).toBeNull();
     });
 });
+
+describe('FollowTracker resume grace', () => {
+    it('a scroll still running from before the resume is held, not read as a pause', () => {
+        const { ft, clock } = setup();
+        const el = box(0);
+        ft.resumed();
+        ft.setTop(el, 900);
+        clock.advance(30);
+        // the browser's animated ArrowUp writes its own target over the pin
+        el.scrollTop = 860;
+        expect(ft.onScroll(el, true, ROW)).toBe('hold');
+    });
+    it('after the grace the same scroll pauses', () => {
+        const { ft, clock } = setup();
+        const el = box(0);
+        ft.resumed();
+        ft.setTop(el, 900);
+        clock.advance(500);
+        el.scrollTop = 860;
+        expect(ft.onScroll(el, true, ROW)).toBe('pause');
+    });
+    it('a key or wheel that pauses ends the grace', () => {
+        const { ft, clock } = setup();
+        const el = box(0);
+        ft.resumed();
+        ft.setTop(el, 900);
+        clock.advance(30);
+        expect(ft.onKey(el, 'ArrowUp', false, true, ROW)).toBe('pause');
+        el.scrollTop = 860;
+        expect(ft.onScroll(el, true, ROW)).toBe('pause');
+    });
+});
