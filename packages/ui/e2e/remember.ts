@@ -72,6 +72,7 @@ async function main() {
 
             await step('New group is behind Manage groups; it focuses the name field; a click elsewhere cancels it', async () => {
                 assert.equal(await dialogOf(page).getByRole('button', { name: '+ New group' }).count(), 0, 'no New group until groups are managed');
+                assert.equal(await dialogOf(page).getByLabel('New group name').count(), 0, 'no name field until groups are managed');
                 await dialogOf(page).getByTestId('manage-groups-foot').click();
                 await dialogOf(page).getByRole('button', { name: '+ New group' }).click();
                 const field = dialogOf(page).getByLabel('New group name');

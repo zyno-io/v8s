@@ -90,6 +90,10 @@ const managing = ref(false);
 const creating = ref(false);
 /** The Groups block shows once there is a group, or while groups are being managed: with none it would be a heading over
  *  nothing. Until then Manage groups is in the foot. New group is offered only while managing. */
+function toggleManaging() {
+    managing.value = !managing.value;
+    if (!managing.value) cancelCreate();
+}
 const showGroups = computed(() => groups.value.length > 0 || fixedGroups.value.length > 0 || managing.value || creating.value);
 const newName = ref('');
 const renaming = ref('');
@@ -174,7 +178,7 @@ const suggestions = computed(() =>
                     <span class="lbl">Groups</span>
                     <span class="muted small khint">click selects a group, shift-click adds it</span>
                     <div class="grow"></div>
-                    <button class="btn ghost sm" type="button" :aria-pressed="managing" data-testid="manage-groups" @click="managing = !managing">
+                    <button class="btn ghost sm" type="button" :aria-pressed="managing" data-testid="manage-groups" @click="toggleManaging">
                         {{ managing ? 'Done' : 'Manage' }}
                     </button>
                 </div>
@@ -194,7 +198,13 @@ const suggestions = computed(() =>
                         {{ g }} <span class="muted">{{ ids.length }}</span>
                     </button>
                     <button v-if="managing && !creating" class="btn ghost sm" type="button" @click="creating = true">+ New group</button>
-                    <form v-else class="newg" @submit.prevent="createGroup" @keydown.esc.stop="cancelCreate" @focusout="onCreateFocusOut">
+                    <form
+                        v-else-if="managing"
+                        class="newg"
+                        @submit.prevent="createGroup"
+                        @keydown.esc.stop="cancelCreate"
+                        @focusout="onCreateFocusOut"
+                    >
                         <label class="field sm"
                             ><input v-model="newName" v-focus type="text" placeholder="Group name" aria-label="New group name"
                         /></label>
