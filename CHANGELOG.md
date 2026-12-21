@@ -5,6 +5,8 @@ release notes when the tag has no annotation.
 
 ## Unreleased
 
+## 0.16.1 — 2026-12-21
+
 ### Changed
 
 - Resource lists: the per-cluster chips are back in the title line whenever they fit on it, as before 0.16.0. The
