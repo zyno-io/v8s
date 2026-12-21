@@ -22,6 +22,10 @@ async function step<T>(name: string, fn: () => Promise<T>): Promise<T> {
 
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Choose clusters' });
 const rows = (page: Page) => page.locator('.scroller .row:not(.sk)');
+/** The per-cluster chips live in the clusters dropdown at the right of the page head. */
+async function openClusters(page: Page) {
+    if (!(await page.getByTestId('clusters-status-menu').isVisible())) await page.getByTestId('clusters-status').click();
+}
 
 async function pick(trigger: Locator, name: string) {
     await trigger.click();
@@ -82,6 +86,7 @@ async function main() {
                         }
                     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
                 });
+                await openClusters(page);
                 await page.getByTestId('sync-prod-eu').click();
                 await page.getByTestId('elevate-item').click();
                 await page.getByTestId('elevated-tag').filter({ hasText: 'prod-eu-admin' }).waitFor({ timeout: 20000 });
@@ -95,6 +100,7 @@ async function main() {
             });
 
             await step('reverting: the chip returns and the list empties', async () => {
+                await openClusters(page);
                 await page.getByTestId('elevated-tag').click();
                 await page.getByTestId('elevate-item').click();
                 await page.getByTestId('sync-prod-eu').waitFor({ timeout: 20000 });
@@ -119,6 +125,7 @@ async function main() {
                     };
                     new MutationObserver(tick).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
                 });
+                await openClusters(page);
                 await page.getByTestId('sync-prod-eu').click();
                 await page.getByTestId('elevate-item').click();
                 await rows(page).first().waitFor({ timeout: 30000 });

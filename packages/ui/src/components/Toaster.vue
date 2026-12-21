@@ -16,7 +16,7 @@ const ui = useUiStore();
 <style scoped>
 .toasts {
     position: fixed;
-    top: 54px;
+    top: calc(var(--top-h) + 8px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 90;

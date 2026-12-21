@@ -222,7 +222,6 @@ function offerDebug() {
         <div v-if="handle" class="sp-term">
             <TerminalView ref="termRef" :handle="handle" :simplified="isPhone" />
         </div>
-        <p v-else-if="!connecting" class="muted sp-hint">A shell opens only when you press Connect.</p>
 
         <details
             v-if="!handle || ended"
@@ -302,9 +301,6 @@ function offerDebug() {
     min-height: 320px;
     border-radius: 6px;
     overflow: hidden;
-}
-.sp-hint {
-    margin: 0;
 }
 .notice {
     display: flex;

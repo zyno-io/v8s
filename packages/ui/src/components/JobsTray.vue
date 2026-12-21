@@ -172,7 +172,7 @@ const started = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-d
 }
 .panel {
     position: fixed;
-    top: 52px;
+    top: calc(var(--top-h) + 6px);
     right: 12px;
     width: min(460px, calc(100vw - 24px));
     max-height: calc(100vh - 70px);
